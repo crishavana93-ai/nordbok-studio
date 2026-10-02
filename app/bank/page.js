@@ -21,6 +21,8 @@ import { money, num, dateISO } from "@/lib/format";
 import { reportErrorAsync } from "@/lib/report-error";
 import { isForwarder } from "@/lib/frakt";
 import FraktChecklist from "@/components/FraktChecklist";
+import BankKoppling from "@/components/BankKoppling";
+import { Suspense } from "react";
 
 const LIMIT = 500;
 
@@ -235,6 +237,8 @@ export default function BankPage() {
         <p role="status" className="rounded-[var(--radius-card)] border border-good/35 bg-good-bg px-4 py-3 text-[13px] leading-relaxed text-ink-2">{info}</p>
       )}
 
+      <Suspense fallback={null}><BankKoppling onSynced={load} /></Suspense>
+
       {preview && <PdfPreview p={preview} busy={busy} onConfirm={confirmPreview} onCancel={() => setPreview(null)} />}
 
       {rows.length === 0 && txs !== null && (
@@ -242,8 +246,8 @@ export default function BankPage() {
           <div className="py-8 text-center">
             <p className="text-[14px] text-ink-2">Inga transaktioner ännu.</p>
             <p className="mx-auto mt-1.5 max-w-[46ch] text-[13px] leading-relaxed text-ink-3">
-              Lägg in kontoutdraget som PDF (Revolut: Konto → Kontoutdrag → PDF) eller
-              som CSV från Swedbank, SEB, Handelsbanken, Nordea eller Revolut.
+              Koppla Revolut ovan, eller lägg in kontoutdraget som PDF (Revolut: Konto →
+              Kontoutdrag → PDF) eller CSV.
             </p>
           </div>
         </section>
