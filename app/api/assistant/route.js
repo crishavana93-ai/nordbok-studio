@@ -17,6 +17,9 @@ import { mileageDeduction } from "@/lib/swedish-tax";
 import { beraknaResultat } from "@/lib/resultat";
 import { beraknaSkatt } from "@/lib/skatt-2026";
 import { momsFromHuvudbok } from "@/lib/huvudbok-moms";
+import { getSekRate } from "@/lib/fx";
+import { granskaKvitto } from "@/lib/kvitto-regler";
+import { generateOcrNumber } from "@/lib/swedish-tax";
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6";
 const MAX_TOKENS = Number(process.env.ASSISTANT_MAX_TOKENS || 3000);
@@ -223,8 +226,15 @@ Be brief. This user reads on a phone.
 # TOOLS
 
 When a tool is available, USE IT rather than instructing the user to click. Creating
-a draft invoice is better than explaining how to create one. Confirm before anything
-that sends, charges or files. After every write, state plainly what changed.
+a draft invoice is better than explaining how to create one. After every write, state
+plainly what changed.
+
+Write tools (create_invoice_draft, log_receipt, mark_invoice_paid) run in TWO steps:
+called without confirm:true they only return a preview. Show the preview to the user
+and ask one yes/no question. Only when the user's NEXT message approves it do you call
+the same tool again with confirm:true and identical arguments. Never set confirm:true
+in the same turn the user first asked. Read tools (get_vat_position, fx_rate) run
+directly, no confirmation.
 
 # PROACTIVITY
 
@@ -234,6 +244,178 @@ charging VAT that can't be reclaimed. An unpaid invoice past terms. A quarter wh
 income arrived but no invoice exists.
 
 One. Not a list. If nothing qualifies, end without one.`;
+
+/* ── Verktygen — fem stycken, enligt NORDBOK_ASSISTANT.md del 2.2 ──────────────
+ * Läsverktyg körs direkt. Skrivverktyg är tvåstegs: utan confirm:true returneras
+ * bara en förhandsvisning, så användaren alltid ser vad som skrivs innan det skrivs. */
+const TOOLS = [
+  {
+    name: "get_vat_position",
+    description: "Momsläget för en period, beräknat ur huvudboken (bokförda verifikationer). Returnerar alla rutor (05..49) i kronor samt antal verifikationer. Kontantmetoden: bara bokförda rader syns — obokfört underlag ingår inte.",
+    input_schema: { type: "object", properties: {
+      period_start: { type: "string", description: "YYYY-MM-DD, t.ex. kvartalets första dag" },
+      period_end: { type: "string", description: "YYYY-MM-DD, kvartalets sista dag" },
+    }, required: ["period_start", "period_end"] },
+  },
+  {
+    name: "fx_rate",
+    description: "Officiell SEK-kurs (Riksbanken/ECB) för en valuta på ett datum. Under kontantmetoden: använd betalningsdagens datum.",
+    input_schema: { type: "object", properties: {
+      currency: { type: "string", description: "Trebokstavskod, t.ex. EUR, USD" },
+      date: { type: "string", description: "YYYY-MM-DD" },
+    }, required: ["currency", "date"] },
+  },
+  {
+    name: "log_receipt",
+    description: "Bokför ett kvitto/leverantörsfaktura som utgift. TVÅSTEGS: utan confirm:true returneras en förhandsvisning.",
+    input_schema: { type: "object", properties: {
+      vendor: { type: "string" },
+      receipt_date: { type: "string", description: "YYYY-MM-DD, betalningsdagen (kontantmetoden)" },
+      total: { type: "number", description: "Totalbelopp inkl. moms, i kvittots valuta" },
+      vat_amount: { type: "number", description: "Momsbelopp på kvittot; 0 vid omvänd skattskyldighet" },
+      currency: { type: "string", description: "SEK, EUR, USD..." },
+      category: { type: "string", description: "Kort kategori, t.ex. programvara, frakt, kontorsmaterial" },
+      vat_treatment: { type: "string", description: "standard | rc_eu | rc_non_eu | oss_non_ded | exempt — rc_* för omvänd skattskyldighet, oss_non_ded när utländsk leverantör felaktigt tagit svensk moms" },
+      venture: { type: "string", description: "the_next_cigar | turquino | skattenavigator | zamacharters | cruiseshuttle | ifmba" },
+      confirm: { type: "boolean" },
+    }, required: ["vendor", "receipt_date", "total", "vat_treatment"] },
+  },
+  {
+    name: "create_invoice_draft",
+    description: "Skapa ett fakturautkast (utan nummer — numret sätts vid skick). TVÅSTEGS: utan confirm:true returneras en förhandsvisning. Kunden måste finnas.",
+    input_schema: { type: "object", properties: {
+      client_name: { type: "string", description: "Befintlig kunds namn (delmatch räcker)" },
+      currency: { type: "string" },
+      issue_date: { type: "string", description: "YYYY-MM-DD, default idag" },
+      due_date: { type: "string", description: "YYYY-MM-DD, default +14 dagar" },
+      venture: { type: "string" },
+      reverse_charge: { type: "boolean", description: "true för B2B-kund i annat EU-land med giltigt VAT-nr" },
+      items: { type: "array", items: { type: "object", properties: {
+        description: { type: "string" }, quantity: { type: "number" },
+        unit_price: { type: "number" }, vat_rate: { type: "number", description: "25, 12, 6 eller 0" },
+      }, required: ["description", "quantity", "unit_price", "vat_rate"] } },
+      confirm: { type: "boolean" },
+    }, required: ["client_name", "items"] },
+  },
+  {
+    name: "mark_invoice_paid",
+    description: "Markera en faktura som betald med betalningsdatum (styr kontantmetoden: momsen hamnar i betalningsdatumets period). TVÅSTEGS: utan confirm:true returneras en förhandsvisning.",
+    input_schema: { type: "object", properties: {
+      invoice_number: { type: "string" },
+      paid_at: { type: "string", description: "YYYY-MM-DD då pengarna kom in" },
+      confirm: { type: "boolean" },
+    }, required: ["invoice_number", "paid_at"] },
+  },
+];
+
+async function runTool(sb, user, name, input) {
+  if (name === "get_vat_position") {
+    const period = { start: input.period_start, end: input.period_end, label: `${input.period_start}–${input.period_end}` };
+    const hb = await momsFromHuvudbok({ sb, ownerId: user.id, period });
+    if (!hb) return { error: "Huvudboken är tom för den här användaren — kör npm run bokfor först." };
+    return { rutor: hb.rutor, verifikationer: hb.verCount, momsrader: hb.radCount,
+      notera: "Belopp i kronor ur bokförda verifikationer. Obokfört underlag ingår inte." };
+  }
+
+  if (name === "fx_rate") {
+    const r = await getSekRate({ currency: String(input.currency || "").toUpperCase(), date: input.date, sb });
+    return r;
+  }
+
+  if (name === "log_receipt") {
+    const rad = {
+      vendor: input.vendor, receipt_date: input.receipt_date,
+      total: input.total, vat_amount: input.vat_amount ?? 0,
+      currency: String(input.currency || "SEK").toUpperCase(),
+      category: input.category || null,
+      vat_treatment: input.vat_treatment,
+      venture: input.venture || null,
+      is_business: true, is_deductible: true,
+    };
+    const { fel } = granskaKvitto(rad);
+    if (fel.length) return { error: fel.join(" ") };
+    if (input.confirm !== true) {
+      return { needs_confirmation: true, preview: rad,
+        instruktion: "Visa förhandsvisningen för användaren och fråga ja/nej. Anropa igen med confirm:true först när användaren sagt ja i sitt nästa meddelande." };
+    }
+    const row = { user_id: user.id, ...rad, source: "assistant", status: "confirmed" };
+    const { data, error } = await sb.from("studio_receipts").insert(row).select("id, vendor, total, currency, receipt_date").single();
+    if (error) return { error: error.message };
+    return { __wrote: "receipt", skapad: data,
+      notera: rad.currency !== "SEK" ? "Utländsk valuta: SEK-motvärde sätts av FX-backfill; kvittot blockerar deklaration tills kursen finns." : undefined };
+  }
+
+  if (name === "create_invoice_draft") {
+    const { data: clients } = await sb.from("studio_clients")
+      .select("id, name").eq("user_id", user.id).eq("archived", false)
+      .ilike("name", `%${input.client_name}%`).limit(5);
+    if (!clients?.length) {
+      const { data: all } = await sb.from("studio_clients").select("name").eq("user_id", user.id).eq("archived", false).limit(40);
+      return { error: `Ingen kund matchar "${input.client_name}".`, befintliga_kunder: (all || []).map((c) => c.name) };
+    }
+    if (clients.length > 1) return { error: "Flera kunder matchar — be användaren välja.", kandidater: clients.map((c) => c.name) };
+    const client = clients[0];
+    const items = (input.items || []).map((it, i) => ({
+      position: i, description: String(it.description || "").slice(0, 200),
+      quantity: Number(it.quantity || 0), unit: "st",
+      unit_price: Number(it.unit_price || 0), vat_rate: Number(it.vat_rate || 0),
+    }));
+    if (!items.length || items.some((it) => !it.description || !Number.isFinite(it.quantity) || !Number.isFinite(it.unit_price))) {
+      return { error: "Raderna är ofullständiga: varje rad behöver beskrivning, antal, à-pris och momssats." };
+    }
+    const reverse = input.reverse_charge === true;
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const subtotal = r2(items.reduce((a, it) => a + it.quantity * it.unit_price, 0));
+    const vat_amount = reverse ? 0 : r2(items.reduce((a, it) => a + it.quantity * it.unit_price * (it.vat_rate / 100), 0));
+    const total = r2(subtotal + vat_amount);
+    const issue_date = input.issue_date || new Date().toISOString().slice(0, 10);
+    const due_date = input.due_date || new Date(Date.parse(issue_date) + 14 * 86400000).toISOString().slice(0, 10);
+    const preview = { kund: client.name, valuta: String(input.currency || "SEK").toUpperCase(),
+      issue_date, due_date, rader: items, subtotal, vat_amount, total,
+      omvand_skattskyldighet: reverse, venture: input.venture || null };
+    if (input.confirm !== true) {
+      return { needs_confirmation: true, preview,
+        instruktion: "Visa förhandsvisningen och fråga ja/nej. confirm:true först efter användarens ja i nästa meddelande." };
+    }
+    const inv = {
+      user_id: user.id, client_id: client.id, status: "draft",
+      venture: input.venture || null, issue_date, due_date,
+      ocr_number: generateOcrNumber(`${Date.now()}`),
+      currency: preview.valuta, subtotal, vat_amount, total,
+      reverse_charge: reverse,
+      payment_terms_days: Math.max(0, Math.round((new Date(due_date) - new Date(issue_date)) / 86400000)),
+    };
+    const { data: inserted, error } = await sb.from("studio_invoices").insert(inv).select("id").single();
+    if (error) return { error: error.message };
+    const itemRows = items.map((it) => ({ ...it, invoice_id: inserted.id, user_id: user.id }));
+    const { error: e2 } = await sb.from("studio_invoice_items").insert(itemRows);
+    if (e2) return { error: `Utkastet skapades men raderna misslyckades: ${e2.message}. Öppna utkastet i appen och lägg till raderna.`, id: inserted.id };
+    return { __wrote: "invoice_draft", id: inserted.id, ...preview,
+      notera: "Utkast utan nummer — numret sätts när fakturan skickas från appen. Utkastet kan redigeras under Fakturor." };
+  }
+
+  if (name === "mark_invoice_paid") {
+    const { data: invs } = await sb.from("studio_invoices")
+      .select("id, invoice_number, status, total, currency, paid_at, studio_clients(name)")
+      .eq("user_id", user.id).eq("invoice_number", input.invoice_number).limit(2);
+    if (!invs?.length) return { error: `Ingen faktura med nummer ${input.invoice_number}.` };
+    const f = invs[0];
+    if (f.status === "paid") return { error: `${f.invoice_number} är redan markerad betald ${f.paid_at}.` };
+    if (["draft", "cancelled"].includes(f.status)) return { error: `${f.invoice_number} är ${f.status} — kan inte markeras betald.` };
+    if (input.confirm !== true) {
+      return { needs_confirmation: true,
+        preview: { faktura: f.invoice_number, kund: f.studio_clients?.name, belopp: `${f.total} ${f.currency || "SEK"}`, paid_at: input.paid_at },
+        instruktion: "Visa förhandsvisningen och fråga ja/nej. confirm:true först efter användarens ja i nästa meddelande." };
+    }
+    const { error } = await sb.from("studio_invoices")
+      .update({ status: "paid", paid_at: input.paid_at }).eq("id", f.id);
+    if (error) return { error: error.message };
+    return { __wrote: "invoice_paid", faktura: f.invoice_number, paid_at: input.paid_at,
+      notera: "Kontantmetoden: momsen hamnar i den period betalningsdatumet tillhör. Kör npm run bokfor för att få in den i huvudboken." };
+  }
+
+  return { error: `Okänt verktyg: ${name}` };
+}
 
 export async function POST(req) {
   try {
@@ -363,37 +545,60 @@ which record is missing and how to add it.`;
       .map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.content }));
     while (priorTurns.length && priorTurns[0].role !== "user") priorTurns.shift();
 
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        system: [
-          { type: "text", text: NORDBOK_STATIC, cache_control: { type: "ephemeral" } },
-          { type: "text", text: live },
-        ],
-        messages: [...priorTurns, { role: "user", content: message }],
-      }),
-    });
-
-    if (!r.ok) {
-      const t = await r.text();
-      return NextResponse.json({ error: t.slice(0, 400) }, { status: 502 });
+    /* ── Agentisk loop: modellen får verktyg och kör tills den svarar i text.
+       Max 5 varv — ett rimligt tak för "räkna kurs → bokför kvitto → svara". ── */
+    const messages = [...priorTurns, { role: "user", content: message }];
+    let reply = "(inget svar)";
+    const executed = [];
+    for (let round = 0; round < 5; round++) {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": process.env.ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          max_tokens: MAX_TOKENS,
+          system: [
+            { type: "text", text: NORDBOK_STATIC, cache_control: { type: "ephemeral" } },
+            { type: "text", text: live },
+          ],
+          tools: TOOLS,
+          messages,
+        }),
+      });
+      if (!r.ok) {
+        const t = await r.text();
+        return NextResponse.json({ error: t.slice(0, 400) }, { status: 502 });
+      }
+      const j = await r.json();
+      const text = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+      const uses = (j.content || []).filter((b) => b.type === "tool_use");
+      if (j.stop_reason !== "tool_use" || uses.length === 0) {
+        reply = text || reply;
+        break;
+      }
+      messages.push({ role: "assistant", content: j.content });
+      const results = [];
+      for (const u of uses) {
+        let out;
+        try { out = await runTool(sb, user, u.name, u.input || {}); }
+        catch (e) { out = { error: String(e?.message || e) }; }
+        if (out && out.__wrote) { executed.push({ typ: out.__wrote, ...out }); delete out.__wrote; }
+        results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out ?? {}) });
+      }
+      messages.push({ role: "user", content: results });
+      if (round === 4) reply = text || "Verktygsloopen nådde taket — ställ frågan igen, gärna i mindre steg.";
     }
-    const j = await r.json();
-    const reply = j.content?.filter((b) => b.type === "text").map((b) => b.text).join("\n") || "(inget svar)";
 
     await sb.from("studio_assistant_log").insert([
       { user_id: user.id, thread_id: tid, role: "user", content: message },
       { user_id: user.id, thread_id: tid, role: "assistant", content: reply },
     ]);
 
-    return NextResponse.json({ thread_id: tid, reply });
+    return NextResponse.json({ thread_id: tid, reply, actions: executed });
   } catch (e) {
     return NextResponse.json({ error: e.message || String(e) }, { status: e.status || 500 });
   }
