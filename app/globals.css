@@ -333,3 +333,10 @@ main {
 
 /* Make any direct <img> in .card responsive */
 .card img { max-width: 100%; height: auto; }
+
+/* ── Sidebar v2: hierarki i stället för tretton lika rader (2026-12-13) ──── */
+.sidebar .nav-link.quiet { font-size: 13px; padding-top: 6px; padding-bottom: 6px; }
+.sidebar details.nav-group > summary { list-style: none; cursor: pointer; user-select: none; padding: 12px 10px 4px; display: flex; align-items: center; gap: 6px; }
+.sidebar details.nav-group > summary::-webkit-details-marker { display: none; }
+.sidebar details.nav-group > summary .chev { display: inline-block; font-size: 11px; line-height: 1; opacity: .55; transition: transform .15s ease; }
+.sidebar details.nav-group[open] > summary .chev { transform: rotate(90deg); }

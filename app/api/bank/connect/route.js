@@ -19,7 +19,7 @@ export async function POST(req) {
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
     const auth = await eb.startAuth({
       aspspName: aspsp_name, country: aspsp_country, state: conn.state,
-      redirectUrl: `${origin}/api/bank/callback`, psuType: psu_type,
+      redirectUrl: process.env.ENABLE_BANKING_REDIRECT_URL || `${origin}/api/bank/callback`, psuType: psu_type,
     });
     return NextResponse.json({ url: auth.url });
   } catch (e) {

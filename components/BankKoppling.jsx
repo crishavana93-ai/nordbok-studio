@@ -33,17 +33,17 @@ export default function BankKoppling({ onSynced }) {
   useEffect(() => {
     const k = params?.get("koppling");
     if (!k) return;
-    if (k === "klar") setMsg(`Revolut är kopplat. ${params.get("nya") || 0} transaktioner hämtade.`);
+    if (k === "klar") setMsg(`Banken är kopplad. ${params.get("nya") || 0} transaktioner hämtade.`);
     else if (k === "fel") setErr(`Kopplingen misslyckades: ${params.get("msg") || "okänt fel"}`);
     else if (k === "avbruten") setErr("Kopplingen avbröts i banken.");
     else if (k === "okand") setErr("Kopplingen kunde inte matchas. Försök igen.");
     if (k === "klar") onSynced?.();
   }, [params, onSynced]);
 
-  async function connect(psu_type) {
+  async function connect(aspsp_name, psu_type = "personal") {
     setBusy(true); setErr(""); setMsg("");
     const r = await fetch("/api/bank/connect", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ aspsp_name: "Revolut", aspsp_country: "SE", psu_type }) });
+      body: JSON.stringify({ aspsp_name, aspsp_country: "SE", psu_type }) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok || !j.url) { setErr(j.error || "Kunde inte starta kopplingen."); return; }
@@ -73,8 +73,8 @@ export default function BankKoppling({ onSynced }) {
             <p className="mt-1 text-[12.5px] text-ink-3">Laddar…</p>
           ) : live.length === 0 ? (
             <p className="mt-1 max-w-[52ch] text-[12.5px] leading-relaxed text-ink-3">
-              Koppla Revolut så hämtas varje transaktion automatiskt, varje natt. Du godkänner i Revolut-appen;
-              appen kan bara läsa, aldrig betala. Godkännandet gäller 180 dagar.
+              Koppla Revolut eller Nordea så hämtas varje transaktion automatiskt, varje natt. Du godkänner
+              i bankens egen app; den här appen kan bara läsa, aldrig betala. Godkännandet gäller 180 dagar.
             </p>
           ) : (
             <ul className="mt-1 flex flex-col gap-1 text-[12.5px] text-ink-2">
@@ -98,15 +98,19 @@ export default function BankKoppling({ onSynced }) {
               {busy ? "Hämtar…" : "Synka nu"}
             </button>
           )}
-          <button onClick={() => connect("personal")} disabled={busy}
+          <button onClick={() => connect("Revolut")} disabled={busy}
             className="rounded-[var(--radius-ctl)] bg-brand px-4 py-2.5 text-[13.5px] font-semibold text-brand-ink disabled:opacity-40">
-            {live.length ? "Koppla till konto" : "Koppla Revolut"}
+            Koppla Revolut
+          </button>
+          <button onClick={() => connect("Nordea")} disabled={busy}
+            className="rounded-[var(--radius-ctl)] border border-border-firm px-3.5 py-2.5 text-[13.5px] font-medium disabled:opacity-40">
+            Koppla Nordea
           </button>
         </div>
       </div>
       {soon && (
         <p className="mt-3 rounded-[var(--radius-ctl)] border border-warn/40 bg-warn-bg px-3 py-2 text-[12.5px] text-ink-2">
-          Godkännandet för {soon.aspsp_name} går ut {dateISO(soon.valid_until)}. Tryck Koppla Revolut igen för att förnya.
+          Godkännandet för {soon.aspsp_name} går ut {dateISO(soon.valid_until)}. Tryck på bankens knapp igen för att förnya.
         </p>
       )}
       {msg && <p role="status" className="mt-3 text-[12.5px] text-good">{msg}</p>}

@@ -16,10 +16,12 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Drawer } from "vaul";
 import NavIcon from "@/components/nav/icons";
-import { PRIMARY, MORE_SECTIONS, isOn, inUnderlag } from "@/lib/nav";
+import { useT } from "@/lib/i18n";
+import { PRIMARY, MORE_SECTIONS, isOn, inUnderlag, navLabel, navHint, navTitle } from "@/lib/nav";
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const { locale } = useT();
   const [open, setOpen] = useState(false);
   const inMore = MORE_SECTIONS.some((s) => s.items.some((m) => isOn(pathname, m.href)));
 
@@ -36,16 +38,16 @@ export default function BottomNav() {
           return (
             <Link key={t.href} href={t.href} className={cls(on)} aria-current={on ? "page" : undefined}>
               <NavIcon name={t.icon} />
-              <span className="w-full truncate text-center">{t.short || t.label}</span>
+              <span className="w-full truncate text-center">{navLabel(t, locale)}</span>
             </Link>
           );
         })}
 
         <Drawer.Root open={open} onOpenChange={setOpen}>
           <Drawer.Trigger asChild>
-            <button className={cls(inMore)} aria-label="Fler sidor">
+            <button className={cls(inMore)} aria-label={locale === "en" ? "More pages" : "Fler sidor"}>
               <NavIcon name="more" />
-              <span className="w-full truncate text-center">Mer</span>
+              <span className="w-full truncate text-center">{locale === "en" ? "More" : "Mer"}</span>
             </button>
           </Drawer.Trigger>
           <Drawer.Portal>
@@ -56,10 +58,10 @@ export default function BottomNav() {
             >
               <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-border-firm" />
               <div className="overflow-y-auto px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3">
-                <Drawer.Title className="mb-1 text-[15px] font-semibold">Mer</Drawer.Title>
+                <Drawer.Title className="mb-1 text-[15px] font-semibold">{locale === "en" ? "More" : "Mer"}</Drawer.Title>
                 {MORE_SECTIONS.map((sec) => (
                   <section key={sec.title} className="mt-3">
-                    <h3 className="micro-label mb-1.5">{sec.title}</h3>
+                    <h3 className="micro-label mb-1.5">{navTitle(sec, locale)}</h3>
                     <div className="grid grid-cols-2 gap-2">
                       {sec.items.map((m) => {
                         const on = isOn(pathname, m.href);
@@ -68,9 +70,9 @@ export default function BottomNav() {
                             className={`flex min-h-[74px] flex-col gap-1 rounded-[10px] border border-border bg-raised
                                         px-3 py-2.5 no-underline ${on ? "text-brand" : "text-ink"}`}>
                             <span className="flex items-center gap-2 text-[13.5px] font-medium">
-                              <NavIcon name={m.icon} size={18} />{m.label}
+                              <NavIcon name={m.icon} size={18} />{navLabel(m, locale)}
                             </span>
-                            <span className="text-[11.5px] leading-snug text-ink-3">{m.hint}</span>
+                            <span className="text-[11.5px] leading-snug text-ink-3">{navHint(m, locale)}</span>
                           </Link>
                         );
                       })}
