@@ -16,6 +16,7 @@ import { requireUser } from "@/lib/supabase-server";
 import { mileageDeduction } from "@/lib/swedish-tax";
 import { beraknaResultat } from "@/lib/resultat";
 import { beraknaSkatt } from "@/lib/skatt-2026";
+import { momsFromHuvudbok } from "@/lib/huvudbok-moms";
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6";
 const MAX_TOKENS = Number(process.env.ASSISTANT_MAX_TOKENS || 3000);
@@ -302,6 +303,19 @@ export async function POST(req) {
       .filter((t) => Number(t.amount) < 0 && !t.matched_receipt && !t.matched_invoice)
       .sort((a, b) => Number(a.amount) - Number(b.amount));
 
+    /* Momsläget ur huvudboken — den fråga assistenten oftast får. Samma källa
+       som /moms: bokförda rader, aldrig en beräkning direkt ur underlagen. */
+    let momslage = "huvudbok saknas — kör npm run bokfor";
+    try {
+      const hb = await momsFromHuvudbok({ sb, ownerId: user.id, period: q });
+      if (hb) {
+        const r49 = hb.rutor.r49 || 0;
+        momslage = hb.radCount
+          ? `ruta 49 hittills ${Math.abs(r49).toFixed(2)} kr ${r49 < 0 ? "att få tillbaka" : "att betala"} · ur ${hb.verCount} bokförda verifikationer`
+          : "0,00 kr — inga momsrader bokförda i kvartalet än";
+      }
+    } catch (e) { console.error("[assistant] momslage:", e?.message); }
+
     /* ── Live half of the system prompt: changes every call, not cached ── */
     const live = `# LIVE DATA — as of ${now.toISOString().slice(0, 10)}
 
@@ -310,6 +324,7 @@ Redovisningsmetod: bokslutsmetoden (kontantmetoden) · Redovisningsperiod: kvart
 
 — AKTUELL MOMSPERIOD —
 ${q.label} (${q.start} – ${q.end}) · deklaration senast ${q.deadline} · ${q.daysToDeadline} dagar kvar
+Momsläge (huvudbok): ${momslage}
 Betalt IN under perioden (kontantmetoden): ${paidInQuarter.length} fakturor
 Kostnader bokförda i perioden: ${spentInQuarter.length} kvitton
 ${nonSekRows > 0 ? `⚠ ${nonSekRows} rader i utländsk valuta — kräver SEK-omräkning innan momsdeklaration` : ""}
