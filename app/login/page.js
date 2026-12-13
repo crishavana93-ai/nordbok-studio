@@ -50,13 +50,7 @@ export default function LoginPage() {
     }
   }
 
-  async function google() {
-    const sb = browserClient();
-    await sb.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/api/auth/callback?next=/dashboard` },
-    });
-  }
+  
 
   return (
     <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20 }}>
@@ -87,16 +81,6 @@ export default function LoginPage() {
             {busy ? "..." : mode === "signup" ? "Skapa konto" : mode === "reset" ? "Skicka återställningslänk" : "Logga in"}
           </button>
         </form>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "16px 0", color: "var(--text-muted)", fontSize: 12 }}>
-          <div style={{ flex: 1, height: 1, background: "var(--line)" }} />
-          <span>eller</span>
-          <div style={{ flex: 1, height: 1, background: "var(--line)" }} />
-        </div>
-
-        <button className="btn btn-ghost" onClick={google} style={{ width: "100%", justifyContent: "center" }} type="button">
-          Fortsätt med Google
-        </button>
 
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18, fontSize: 13 }}>
           {mode === "login" ? (

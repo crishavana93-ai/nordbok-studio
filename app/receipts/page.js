@@ -144,7 +144,7 @@ export default function ReceiptsPage() {
             <span className="micro-label">Kostnader {year}</span>
             <div className="mt-1.5 flex flex-wrap items-baseline">
               <span className="hero-figure" lang="sv-SE" aria-label={spent.spoken}>
-                {spent.text.replace(/ kr$/, "")}
+                {spent.text.replace(/\s*kr$/, "")}
               </span>
               <span className="hero-unit">kr</span>
             </div>

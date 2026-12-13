@@ -22,11 +22,15 @@ import { reportErrorAsync } from "@/lib/report-error";
 import { isForwarder } from "@/lib/frakt";
 import FraktChecklist from "@/components/FraktChecklist";
 import BankKoppling from "@/components/BankKoppling";
+import HemHero from "@/components/hem/HemHero";
+import { useT } from "@/lib/i18n";
 import { Suspense } from "react";
 
 const LIMIT = 500;
 
 export default function BankPage() {
+  const { locale } = useT();
+  const S = STR[locale] || STR.sv;
   const sb = useMemo(() => browserClient(), []);
   const [txs, setTxs] = useState(null);
   const [kvitton, setKvitton] = useState([]);
@@ -204,6 +208,20 @@ export default function BankPage() {
   );
   const forslagFor = (id) => avstamning.rader.find((r) => r.tx.id === id);
 
+  /* Hjältens siffra: in minus ut, senaste 30 dagarna, enbart SEK så valutor
+     aldrig blandas i en summa. */
+  const flow = useMemo(() => {
+    const since = Date.now() - 30 * 86400000;
+    let inn = 0, ut = 0;
+    for (const t of txs || []) {
+      if ((t.currency || "SEK").toUpperCase() !== "SEK") continue;
+      if (new Date(t.tx_date).getTime() < since) continue;
+      const a = Number(t.amount) || 0;
+      if (a >= 0) inn += a; else ut += -a;
+    }
+    return { inn, ut, net: inn - ut };
+  }, [txs]);
+
   const truncated = (txs || []).length > LIMIT;
   const rows = (txs || []).slice(0, LIMIT);
 
@@ -211,9 +229,9 @@ export default function BankPage() {
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[21px] font-medium tracking-[-0.015em]">Pengar</h1>
+          <h1 className="text-[21px] font-medium tracking-[-0.015em]">{S.title}</h1>
           <p className="mt-1 text-[13px] text-ink-2">
-            {txs === null ? "Laddar…" : rows.length === 0 ? "Inga transaktioner ännu" : `${num(rows.length)} transaktioner`}
+            {txs === null ? S.loading : rows.length === 0 ? S.none : S.count(num(rows.length))}
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -221,11 +239,11 @@ export default function BankPage() {
           <input ref={pdfRef} type="file" accept="application/pdf" hidden onChange={importPdf} />
           <button onClick={() => pdfRef.current?.click()} disabled={busy}
             className="rounded-[var(--radius-ctl)] bg-brand px-4 py-2.5 text-[14px] font-semibold text-brand-ink disabled:opacity-40">
-            {busy ? "Läser…" : "Kontoutdrag (PDF)"}
+            {busy ? S.reading : S.btnPdf}
           </button>
           <button onClick={() => fileRef.current?.click()} disabled={busy}
             className="rounded-[var(--radius-ctl)] border border-border-firm px-3.5 py-2.5 text-[14px] font-medium disabled:opacity-40">
-            CSV
+            {S.btnCsv}
           </button>
         </div>
       </div>
@@ -237,37 +255,53 @@ export default function BankPage() {
         <p role="status" className="rounded-[var(--radius-card)] border border-good/35 bg-good-bg px-4 py-3 text-[13px] leading-relaxed text-ink-2">{info}</p>
       )}
 
+      {/* EN hjälte, vald av läget — som på Hem. Hål i underlaget äger skärmen;
+          annars flödet. Inga transaktioner: ingen låtsassiffra alls. */}
+      {rows.length > 0 && (avstamning.beloppUtanUnderlag > 0 ? (
+        <HemHero
+          label={S.gapLabel}
+          value={avstamning.beloppUtanUnderlag}
+          tone="crit"
+          chip={S.gapChip(avstamning.antalUtanForslag)}
+          chipTone="warn"
+          caption={S.gapCaption}
+        />
+      ) : (
+        <HemHero
+          label={S.flowLabel}
+          value={Math.abs(flow.net)}
+          tone={flow.net >= 0 ? "good" : "ink"}
+          chip={avstamning.antalOkopplade === 0 ? S.allMatched : S.toMatch(avstamning.antalOkopplade)}
+          chipTone={avstamning.antalOkopplade === 0 ? "good" : "warn"}
+          caption={S.flowCaption(money(flow.inn, { decimals: 0 }).text, money(flow.ut, { decimals: 0 }).text, flow.net < 0)}
+        />
+      ))}
+
       <Suspense fallback={null}><BankKoppling onSynced={load} /></Suspense>
 
-      {preview && <PdfPreview p={preview} busy={busy} onConfirm={confirmPreview} onCancel={() => setPreview(null)} />}
+      {preview && <PdfPreview p={preview} S={S} busy={busy} onConfirm={confirmPreview} onCancel={() => setPreview(null)} />}
 
       {rows.length === 0 && txs !== null && (
         <section className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5">
           <div className="py-8 text-center">
-            <p className="text-[14px] text-ink-2">Inga transaktioner ännu.</p>
-            <p className="mx-auto mt-1.5 max-w-[46ch] text-[13px] leading-relaxed text-ink-3">
-              Koppla Revolut ovan, eller lägg in kontoutdraget som PDF (Revolut: Konto →
-              Kontoutdrag → PDF) eller CSV.
-            </p>
+            <p className="text-[14px] text-ink-2">{S.emptyTitle}</p>
+            <p className="mx-auto mt-1.5 max-w-[46ch] text-[13px] leading-relaxed text-ink-3">{S.emptyBody}</p>
           </div>
         </section>
       )}
 
       {avstamning.antalOkopplade > 0 && (
         <section className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">Avstämning</h2>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-ink-3">
-            Bokföringslagen vill ha en verifikation bakom varje affärshändelse. Kontoutdraget
-            är listan över vad som faktiskt hänt — det som saknar underlag är ett hål.
-          </p>
+          <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">{S.avstH}</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-ink-3">{S.avstP}</p>
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <Ruta etikett="Okopplade" varde={avstamning.antalOkopplade} />
-            <Ruta etikett="Säkra förslag" varde={avstamning.antalSakra} />
+            <Ruta etikett={S.rOkopplade} varde={avstamning.antalOkopplade} />
+            <Ruta etikett={S.rSakra} varde={avstamning.antalSakra} />
             <Ruta
-              etikett="Saknar underlag"
+              etikett={S.rSaknar}
               varde={avstamning.antalUtanForslag}
               not={avstamning.beloppUtanUnderlag > 0
-                ? `${money(avstamning.beloppUtanUnderlag, { decimals: 0 }).text} utan kvitto`
+                ? S.utanKvitto(money(avstamning.beloppUtanUnderlag, { decimals: 0 }).text)
                 : null}
               attn={avstamning.antalUtanForslag > 0}
             />
@@ -291,11 +325,11 @@ export default function BankPage() {
                     {(t.matched_receipt || t.matched_invoice) && (
                       <span className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="inline-block rounded bg-good-bg px-2 py-0.5 font-mono text-[10.5px] font-medium text-good">
-                          {t.matched_receipt ? "matchad mot kvitto" : "matchad mot faktura"}
+                          {t.matched_receipt ? S.matchedKvitto : S.matchedFaktura}
                         </span>
                         <button type="button" onClick={() => frankoppla(t)} disabled={kopplar === t.id}
                           className="text-[11.5px] text-ink-3 underline underline-offset-2 hover:text-ink disabled:opacity-60">
-                          ta bort kopplingen
+                          {S.unlink}
                         </button>
                       </span>
                     )}
@@ -310,7 +344,7 @@ export default function BankPage() {
                       if (!rad.forslag.length) {
                         return (
                           <span className="mt-1.5 block text-[11.5px] leading-relaxed text-crit">
-                            Saknar underlag — {rad.varfor}.
+                            {S.saknarRow(rad.varfor)}
                           </span>
                         );
                       }
@@ -324,7 +358,7 @@ export default function BankPage() {
                                 disabled={kopplar === t.id}
                                 className="rounded-[var(--radius-ctl)] border border-border-firm px-2.5 py-1 text-[12px] font-medium hover:bg-raised disabled:opacity-60"
                               >
-                                {kopplar === t.id ? "Kopplar…" : "Koppla"}
+                                {kopplar === t.id ? S.kopplar : S.koppla}
                               </button>
                               <span className="min-w-0 text-[12.5px] text-ink-2">{fs.etikett}</span>
                               <span className={`font-mono text-[10.5px] ${fs.sakerhet === "säker" ? "text-good" : "text-ink-3"}`}>
@@ -349,16 +383,11 @@ export default function BankPage() {
 
       {truncated && (
         <p className="rounded-[var(--radius-card)] border border-warn/40 bg-warn-bg px-4 py-3 text-[13px] leading-relaxed text-ink-2">
-          Visar de {num(LIMIT)} senaste transaktionerna. Du har fler.
+          {S.truncated(num(LIMIT))}
         </p>
       )}
 
-      <p className="px-1 pb-2 text-[12px] leading-relaxed text-ink-3">
-        Förslagen bygger på belopp först, sedan datum och namn — ett förslag utan
-        matchande belopp visas aldrig, hur väl resten än stämmer. Appen kopplar
-        aldrig något åt dig: en felaktig koppling är svårare att upptäcka än ingen.
-        Automatisk banksynk via PSD2 kommer senare.
-      </p>
+      <p className="px-1 pb-2 text-[12px] leading-relaxed text-ink-3">{S.footer}</p>
     </div>
   );
 }
@@ -385,29 +414,26 @@ async function withoutDuplicates(sb, ownerId, rows) {
   return { fresh, dupes: rows.length - fresh.length };
 }
 
-function PdfPreview({ p, busy, onConfirm, onCancel }) {
+function PdfPreview({ p, S, busy, onConfirm, onCancel }) {
   const ut = p.rows.filter((r) => r.amount < 0);
   const inn = p.rows.filter((r) => r.amount >= 0);
   const proofBad = p.proof?.checked && !p.proof.ok;
   return (
     <section className={`rounded-[var(--radius-card)] border p-4 sm:p-5 ${proofBad ? "border-crit/35 bg-crit-bg" : "border-border bg-surface"}`}>
-      <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">Granska innan import</h2>
+      <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">{S.pdfH}</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-2">
-        {p.bank || "Banken"}{p.period?.from ? ` · ${p.period.from} – ${p.period.to}` : ""} · {p.rows.length} rader
-        ({inn.length} in, {ut.length} ut). {p.already_archived ? "Utdraget fanns redan i arkivet." : "Utdraget är arkiverat i Dokument."}
+        {p.bank || S.bankFallback}{p.period?.from ? ` · ${p.period.from} – ${p.period.to}` : ""} · {S.rowsMeta(p.rows.length, inn.length, ut.length)} {p.already_archived ? S.pdfAlready : S.pdfArchived}
       </p>
       {p.proof?.checked ? (
         <ul className="mt-2 text-[12.5px] leading-relaxed">
           {p.proof.results.map((x) => (
             <li key={x.currency} className={x.ok ? "text-good" : x.ok === false ? "text-crit" : "text-ink-3"}>
-              {x.currency}: {x.ok ? "ingående saldo + rader = utgående saldo ✓"
-                : x.ok === false ? `stämmer inte — skillnad ${x.diff} ${x.currency}. En rad saknas eller är felläst.`
-                : "saldo kunde inte läsas"}
+              {x.currency}: {x.ok ? S.proofOk : x.ok === false ? S.proofBad(x.diff, x.currency) : S.proofUnknown}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-[12.5px] text-ink-3">Utdraget visade inga saldon, så vi kunde inte kontrollera att alla rader kom med.</p>
+        <p className="mt-2 text-[12.5px] text-ink-3">{S.pdfNoBalance}</p>
       )}
       {p.warnings?.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-[12px] leading-relaxed text-ink-2">
@@ -425,11 +451,11 @@ function PdfPreview({ p, busy, onConfirm, onCancel }) {
       <div className="mt-3 flex gap-2">
         <button onClick={onConfirm} disabled={busy}
           className="rounded-[var(--radius-ctl)] bg-brand px-4 py-2.5 text-[14px] font-semibold text-brand-ink disabled:opacity-40">
-          {busy ? "Importerar…" : proofBad ? `Importera ändå (${p.rows.length})` : `Importera ${p.rows.length}`}
+          {busy ? S.importing : proofBad ? S.importAnyway(p.rows.length) : S.importN(p.rows.length)}
         </button>
         <button onClick={onCancel} disabled={busy}
           className="rounded-[var(--radius-ctl)] border border-border-firm px-3.5 py-2.5 text-[14px] font-medium">
-          Avbryt
+          {S.cancel}
         </button>
       </div>
     </section>
@@ -508,3 +534,79 @@ function parseNumber(s) {
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
+
+
+/* Pengar talar båda språken. Samma mönster som Hem: en ordbok per vy,
+   logiken rör den aldrig. Dynamiska fel från import/synk är kvar på svenska. */
+const STR = {
+  sv: {
+    title: "Pengar",
+    loading: "Laddar…",
+    none: "Inga transaktioner ännu",
+    count: (n) => `${n} transaktioner`,
+    btnPdf: "Kontoutdrag (PDF)", btnCsv: "CSV", reading: "Läser…",
+    gapLabel: "Utan underlag i år",
+    gapChip: (n) => `${n} transaktioner`,
+    gapCaption: "Betalningar utan kvitto eller faktura bakom sig. Bokföringslagen vill ha en verifikation för varje rad — koppla dem nedan.",
+    flowLabel: "In minus ut · senaste 30 dagarna",
+    flowCaption: (i, u, neg) => `${i} in · ${u} ut.${neg ? " Mer ut än in den här månaden." : ""} Bara SEK-rader räknas här.`,
+    allMatched: "Allt har underlag",
+    toMatch: (n) => `${n} att koppla`,
+    avstH: "Avstämning",
+    avstP: "Bokföringslagen vill ha en verifikation bakom varje affärshändelse. Kontoutdraget är listan över vad som faktiskt hänt — det som saknar underlag är ett hål.",
+    rOkopplade: "Okopplade", rSakra: "Säkra förslag", rSaknar: "Saknar underlag",
+    utanKvitto: (x) => `${x} utan kvitto`,
+    emptyTitle: "Inga transaktioner ännu.",
+    emptyBody: "Koppla Revolut eller Nordea ovan, eller lägg in kontoutdraget som PDF (Revolut: Konto → Kontoutdrag → PDF) eller CSV.",
+    matchedKvitto: "matchad mot kvitto", matchedFaktura: "matchad mot faktura",
+    unlink: "ta bort kopplingen",
+    saknarRow: (why) => `Saknar underlag — ${why}.`,
+    koppla: "Koppla", kopplar: "Kopplar…",
+    truncated: (n) => `Visar de ${n} senaste transaktionerna. Du har fler.`,
+    footer: "Förslagen bygger på belopp först, sedan datum och namn — ett förslag utan matchande belopp visas aldrig, hur väl resten än stämmer. Appen kopplar aldrig något åt dig: en felaktig koppling är svårare att upptäcka än ingen.",
+    pdfH: "Granska innan import", bankFallback: "Banken",
+    rowsMeta: (n, i, u) => `${n} rader (${i} in, ${u} ut).`,
+    pdfAlready: "Utdraget fanns redan i arkivet.", pdfArchived: "Utdraget är arkiverat i Dokument.",
+    proofOk: "ingående saldo + rader = utgående saldo ✓",
+    proofBad: (d, c) => `stämmer inte — skillnad ${d} ${c}. En rad saknas eller är felläst.`,
+    proofUnknown: "saldo kunde inte läsas",
+    pdfNoBalance: "Utdraget visade inga saldon, så vi kunde inte kontrollera att alla rader kom med.",
+    importing: "Importerar…", importAnyway: (n) => `Importera ändå (${n})`, importN: (n) => `Importera ${n}`,
+    cancel: "Avbryt",
+  },
+  en: {
+    title: "Money",
+    loading: "Loading…",
+    none: "No transactions yet",
+    count: (n) => `${n} transactions`,
+    btnPdf: "Bank statement (PDF)", btnCsv: "CSV", reading: "Reading…",
+    gapLabel: "Missing documentation this year",
+    gapChip: (n) => `${n} transactions`,
+    gapCaption: "Payments with no receipt or invoice behind them. Swedish bookkeeping law wants a verification for every line — match them below.",
+    flowLabel: "In minus out · last 30 days",
+    flowCaption: (i, u, neg) => `${i} in · ${u} out.${neg ? " More out than in this month." : ""} Only SEK rows are counted here.`,
+    allMatched: "Everything documented",
+    toMatch: (n) => `${n} to match`,
+    avstH: "Reconciliation",
+    avstP: "Bookkeeping law wants a verification behind every business event. The bank statement is the list of what actually happened — whatever lacks documentation is a hole.",
+    rOkopplade: "Unmatched", rSakra: "Confident suggestions", rSaknar: "No documentation",
+    utanKvitto: (x) => `${x} without a receipt`,
+    emptyTitle: "No transactions yet.",
+    emptyBody: "Connect Revolut or Nordea above, or add a bank statement as PDF (Revolut: Account → Statement → PDF) or CSV.",
+    matchedKvitto: "matched to receipt", matchedFaktura: "matched to invoice",
+    unlink: "remove the match",
+    saknarRow: (why) => `No documentation — ${why}.`,
+    koppla: "Match", kopplar: "Matching…",
+    truncated: (n) => `Showing the ${n} most recent transactions. You have more.`,
+    footer: "Suggestions go by amount first, then date and name — a suggestion without a matching amount is never shown, however well the rest fits. The app never matches anything for you: a wrong match is harder to spot than none.",
+    pdfH: "Review before import", bankFallback: "The bank",
+    rowsMeta: (n, i, u) => `${n} rows (${i} in, ${u} out).`,
+    pdfAlready: "This statement was already in the archive.", pdfArchived: "The statement is archived under Documents.",
+    proofOk: "opening balance + rows = closing balance ✓",
+    proofBad: (d, c) => `does not add up — difference ${d} ${c}. A row is missing or misread.`,
+    proofUnknown: "balance could not be read",
+    pdfNoBalance: "The statement showed no balances, so we could not verify that every row came through.",
+    importing: "Importing…", importAnyway: (n) => `Import anyway (${n})`, importN: (n) => `Import ${n}`,
+    cancel: "Cancel",
+  },
+};

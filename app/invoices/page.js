@@ -74,7 +74,7 @@ export default async function Invoices() {
             <span className="micro-label">Utestående</span>
             <div className="mt-1.5 flex flex-wrap items-baseline">
               <span className="hero-figure" lang="sv-SE" aria-label={owed.spoken}>
-                {owed.text.replace(/ kr$/, "")}
+                {owed.text.replace(/\s*kr$/, "")}
               </span>
               <span className="hero-unit">kr</span>
             </div>
