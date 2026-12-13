@@ -2,14 +2,14 @@
 // layer order — see the comment at the top of that file. Do not add CSS imports
 // here; that is how the app ended up with two systems fighting each other.
 import "./tailwind.css";
-import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Geist, IBM_Plex_Mono } from "next/font/google";
 
 // Direction A depends on real type. IBM Plex Sans at 400/500/600 — there is no
 // 700 in this system (see the note at the top of tokens.css). next/font
 // self-hosts the files at build time, so the PWA has no runtime font request.
-const plexSans = IBM_Plex_Sans({
-  subsets: ["latin"], weight: ["400", "500", "600"],
-  variable: "--font-plex-sans", display: "swap",
+/* Maybe-light 13 dec: Geist bär UI-texten, Plex Mono behåller varje siffra. */
+const geistSans = Geist({
+  subsets: ["latin"], variable: "--font-geist-sans", display: "swap",
 });
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"], weight: ["400", "500"],
@@ -68,7 +68,7 @@ export default async function RootLayout({ children }) {
   }
 
   return (
-    <html lang={locale} className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang={locale} className={`${geistSans.variable} ${plexMono.variable}`}>
       <body>
         <LocaleProvider locale={locale}>
         {user ? (

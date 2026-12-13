@@ -18,14 +18,22 @@
 
 import Link from "next/link";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
+import { useT } from "@/lib/i18n";
+
+const T = {
+  sv: { as: "Fakturerar som", name: "Namnge din verksamhet →" },
+  en: { as: "Invoicing as", name: "Name your business →" },
+};
 
 export default function AppBar({ businessName }) {
+  const { locale } = useT();
+  const t = T[locale] || T.sv;
   return (
     <div className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-2.5">
       <Link href="/settings" className="group flex min-w-0 flex-col gap-0.5">
-        <span className="micro-label">Fakturerar som</span>
+        <span className="micro-label">{t.as}</span>
         <span className="truncate text-[13.5px] font-medium text-ink group-hover:underline">
-          {businessName || "Namnge din verksamhet →"}
+          {businessName || t.name}
         </span>
       </Link>
       <LocaleSwitcher compact />

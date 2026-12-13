@@ -10,11 +10,13 @@
 import Link from "next/link";
 import NumberFlow from "@number-flow/react";
 import { money } from "@/lib/format";
+import Sparkline from "@/components/ui/Sparkline";
+import DeltaChip from "@/components/ui/DeltaChip";
 
-export default function HemHero({ label, value, caption, chip, chipTone = "good", cta, tone = "ink" }) {
+export default function HemHero({ label, value, caption, chip, chipTone = "good", cta, tone = "ink", spark, delta }) {
   const v = Math.round(Math.abs(Number(value) || 0));
   const m = money(v, { decimals: 0 });
-  const color = tone === "good" ? "text-good" : tone === "crit" ? "text-crit" : "text-ink";
+  const color = tone === "good" ? "text-up" : tone === "crit" ? "text-down" : "text-ink";
   const chipCls =
     chipTone === "crit" ? "bg-crit-bg text-crit" : chipTone === "warn" ? "bg-warn-bg text-warn" : "bg-good-bg text-good";
 
@@ -36,7 +38,14 @@ export default function HemHero({ label, value, caption, chip, chipTone = "good"
         </span>
         <span className="hero-unit">kr</span>
         <span className="sr-only">{m.spoken}</span>
+        {delta && <DeltaChip {...delta} className="ml-2" />}
       </div>
+
+      {spark && spark.length >= 3 && (
+        <div className={`mt-3 ${color === "text-ink" ? "text-ink-3" : color}`}>
+          <Sparkline points={spark} width={168} height={40} />
+        </div>
+      )}
 
       {caption && <p className="mt-2 max-w-[48ch] text-[14.5px] leading-relaxed text-ink-2">{caption}</p>}
 

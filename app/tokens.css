@@ -28,7 +28,7 @@
  */
 
 @theme {
-  --font-sans: var(--font-plex-sans), -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-card: 12px;
@@ -46,19 +46,21 @@
 :root {
   color-scheme: light;
 
-  --ground: #f6f7f4;
+  --ground: #fafafa;    /* Maybe-light 13 dec: zinc-neutral, grönstick borta */
   --surface: #ffffff;
-  --raised: #eef1ec;
-  --border: rgba(15, 26, 20, 0.13);
-  --border-firm: rgba(15, 26, 20, 0.26);
+  --raised: #f4f4f5;
+  --border: rgba(24, 24, 27, 0.10);
+  --border-firm: rgba(24, 24, 27, 0.22);
 
-  --ink: #101512;
-  --ink-2: rgba(16, 21, 18, 0.64);
-  --ink-3: rgba(16, 21, 18, 0.43);
+  --ink: #18181b;
+  --ink-2: rgba(24, 24, 27, 0.62);
+  --ink-3: rgba(24, 24, 27, 0.42);
 
-  /* Chrome and actions only. Never a figure. */
-  --brand: #14392c;
-  --brand-ink: #f2f6f0;
+  /* Chrome and actions only. Never a figure.
+     Full Maybe 13 dec: knappen är nära-svart; skogen är pensionerad som fyllnad.
+     Grönt finns nu bara i datan (--up). */
+  --brand: #18181b;
+  --brand-ink: #fafafa;
 
   /* Data series — fixed order, never cycled. Validated all-pairs in both modes:
      deutan ΔE 9.2, normal-vision ΔE 24.0. A fourth slot fails.
@@ -81,6 +83,12 @@
   --good-bg: #e4f1e9;
   --warn-bg: #f7efdc;
   --crit-bg: #f9e8e6;
+
+  /* Datariktning — Maybe-ljusa. Kurvor och deltan, aldrig knappar eller text-
+     meddelanden: --good/--crit behåller valideringsspråket, de här två är
+     levande siffror. */
+  --up: #10b981;
+  --down: #f43f5e;
 
   /* Elevation is a hairline, not a shadow. Wise, Mercury, Ramp, Cash App and
      Robinhood have all effectively abandoned drop shadows; depth comes from a
@@ -112,6 +120,8 @@
     --good-bg: rgba(94, 199, 147, 0.14);
     --warn-bg: rgba(217, 172, 94, 0.14);
     --crit-bg: rgba(227, 123, 116, 0.14);
+    --up: #34d399;
+    --down: #fb7185;
     --shadow-card: none;
     --shadow-sheet: 0 -8px 40px -8px rgb(0 0 0 / 0.7);
   }
@@ -138,6 +148,8 @@
   --good-bg: rgba(94, 199, 147, 0.14);
   --warn-bg: rgba(217, 172, 94, 0.14);
   --crit-bg: rgba(227, 123, 116, 0.14);
+  --up: #34d399;
+  --down: #fb7185;
   --shadow-card: none;
   --shadow-sheet: 0 -8px 40px -8px rgb(0 0 0 / 0.7);
 }
@@ -163,6 +175,8 @@
   --color-good-bg: var(--good-bg);
   --color-warn-bg: var(--warn-bg);
   --color-crit-bg: var(--crit-bg);
+  --color-up: var(--up);
+  --color-down: var(--down);
 }
 
 body {

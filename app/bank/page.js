@@ -211,15 +211,26 @@ export default function BankPage() {
   /* Hjältens siffra: in minus ut, senaste 30 dagarna, enbart SEK så valutor
      aldrig blandas i en summa. */
   const flow = useMemo(() => {
-    const since = Date.now() - 30 * 86400000;
-    let inn = 0, ut = 0;
+    const DAY = 86400000;
+    const since = Date.now() - 30 * DAY;
+    const prevSince = Date.now() - 60 * DAY;
+    let inn = 0, ut = 0, prevNet = 0;
+    const daily = new Array(30).fill(0);
     for (const t of txs || []) {
       if ((t.currency || "SEK").toUpperCase() !== "SEK") continue;
-      if (new Date(t.tx_date).getTime() < since) continue;
+      const ts = new Date(t.tx_date).getTime();
       const a = Number(t.amount) || 0;
-      if (a >= 0) inn += a; else ut += -a;
+      if (ts >= since) {
+        daily[Math.min(29, Math.max(0, Math.floor((ts - since) / DAY)))] += a;
+        if (a >= 0) inn += a; else ut += -a;
+      } else if (ts >= prevSince) {
+        prevNet += a;
+      }
     }
-    return { inn, ut, net: inn - ut };
+    /* Kumulativt netto dag för dag — kurvan Maybe ritar under sin siffra. */
+    const series = []; let acc = 0;
+    for (const v of daily) { acc += v; series.push(acc); }
+    return { inn, ut, net: inn - ut, prevNet, series };
   }, [txs]);
 
   const truncated = (txs || []).length > LIMIT;
@@ -274,6 +285,8 @@ export default function BankPage() {
           chip={avstamning.antalOkopplade === 0 ? S.allMatched : S.toMatch(avstamning.antalOkopplade)}
           chipTone={avstamning.antalOkopplade === 0 ? "good" : "warn"}
           caption={S.flowCaption(money(flow.inn, { decimals: 0 }).text, money(flow.ut, { decimals: 0 }).text, flow.net < 0)}
+          spark={flow.series}
+          delta={{ now: flow.net, prev: flow.prevNet, label: S.vsPrev }}
         />
       ))}
 
@@ -550,6 +563,7 @@ const STR = {
     gapCaption: "Betalningar utan kvitto eller faktura bakom sig. Bokföringslagen vill ha en verifikation för varje rad — koppla dem nedan.",
     flowLabel: "In minus ut · senaste 30 dagarna",
     flowCaption: (i, u, neg) => `${i} in · ${u} ut.${neg ? " Mer ut än in den här månaden." : ""} Bara SEK-rader räknas här.`,
+    vsPrev: "mot förra 30 dagarna",
     allMatched: "Allt har underlag",
     toMatch: (n) => `${n} att koppla`,
     avstH: "Avstämning",
@@ -585,6 +599,7 @@ const STR = {
     gapCaption: "Payments with no receipt or invoice behind them. Swedish bookkeeping law wants a verification for every line — match them below.",
     flowLabel: "In minus out · last 30 days",
     flowCaption: (i, u, neg) => `${i} in · ${u} out.${neg ? " More out than in this month." : ""} Only SEK rows are counted here.`,
+    vsPrev: "vs previous 30 days",
     allMatched: "Everything documented",
     toMatch: (n) => `${n} to match`,
     avstH: "Reconciliation",

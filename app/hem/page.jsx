@@ -22,7 +22,8 @@ import { quartersOf, computeMoms } from "@/lib/moms";
 import { withinPeriod } from "@/lib/tid.js";
 import { money, dateProse } from "@/lib/format";
 import { getLocale } from "@/lib/locale-server";
-import HemHero from "@/components/hem/HemHero";
+import Sparkline from "@/components/ui/Sparkline";
+import DeltaChip from "@/components/ui/DeltaChip";
 import AskBox from "./AskBox";
 
 export const dynamic = "force-dynamic";
@@ -38,17 +39,21 @@ const STR = {
     momsZero: (d) => `ingen moms i perioden — nolldeklarationen ska ändå lämnas senast ${d}`,
     momsPay: (d) => `att betala — pengarna ska finnas hos Skatteverket senast ${d}`,
     openReturn: "Öppna deklarationen",
-    noIncome: "bokförda i år — men inga intäkter är registrerade ännu, så året ser ut som en förlust fast det inte är det. Lägg in det du fått betalt, så blir varje siffra i appen sann.",
+    noIncome: (v) => `${v} bokförda i år, inget intjänat ännu — lägg in det du fått betalt, så blir varje siffra i appen sann.`,
     addIncome: "Lägg in dina intäkter",
     leftCaveat: "överskott hittills i år minus beräknad skatt — före jobbskatteavdrag, så verklig skatt blir lägre",
     yours: "Dina", afterTax: "kr efter skatt",
     back: "tillbaka", pay: "att betala",
     tax: "Skatt", setAside: "kr att sätta av",
     unpaid: "Obetalt",
-    unpaidNote: (n) => (n > 0 ? `kr ute · ${n} förfallna` : "kr i utestående fakturor"),
+    unpaidNote: (n, approx) => (n > 0 ? `kr ute${approx ? ", omräknat" : ""} · ${n} förfallna` : "kr i utestående fakturor"),
+    numbers: "Siffror",
     money: "Pengarna", doToday: "Gör i dag", askMe: "Fråga mig",
     moreBrief: "Mer i veckobrevet", nMoreBrief: (n) => `${n} till i veckobrevet`,
     unconverted: (n) => `${n} poster i utländsk valuta är inte omräknade och saknas i siffrorna ovan.`,
+    vsPrevMonth: "mot förra månaden",
+    last6: "senaste 6 månaderna",
+    incomeTile: "Intäkter", costsTile: "Kostnader", krThisYear: "kr i år",
     q1: (v) => (v ? `Kan jag dra av ${v}?` : "Vad kan jag dra av?"),
     q2: "Hur mycket skatt blir det i år?",
     q3: "Vad gör jag med momsen?",
@@ -61,17 +66,21 @@ const STR = {
     momsZero: (d) => `no VAT this period — the zero return must still be filed by ${d}`,
     momsPay: (d) => `to pay — the money must reach Skatteverket by ${d}`,
     openReturn: "Open the return",
-    noIncome: "booked this year — but no income is recorded yet, so the year looks like a loss when it isn't. Add what you've been paid and every number in the app becomes true.",
+    noIncome: (v) => `${v} booked this year, nothing earned yet — add what you've been paid and every number in the app becomes true.`,
     addIncome: "Add your income",
     leftCaveat: "this year's surplus minus estimated tax — before jobbskatteavdrag, so the real tax will be lower",
     yours: "Yours", afterTax: "kr after tax",
     back: "back", pay: "to pay",
     tax: "Tax", setAside: "kr to set aside",
     unpaid: "Unpaid",
-    unpaidNote: (n) => (n > 0 ? `kr out · ${n} overdue` : "kr in outstanding invoices"),
+    unpaidNote: (n, approx) => (n > 0 ? `kr out${approx ? ", converted" : ""} · ${n} overdue` : "kr in outstanding invoices"),
+    numbers: "Numbers",
     money: "Money", doToday: "Do today", askMe: "Ask me",
     moreBrief: "More in the weekly brief", nMoreBrief: (n) => `${n} more in the weekly brief`,
     unconverted: (n) => `${n} foreign-currency items are not converted and are missing from the figures above.`,
+    vsPrevMonth: "vs last month",
+    last6: "last 6 months",
+    incomeTile: "Income", costsTile: "Costs", krThisYear: "kr this year",
     q1: (v) => (v ? `Can I deduct ${v}?` : "What can I deduct?"),
     q2: "How much tax will I owe this year?",
     q3: "What do I do about the VAT?",
@@ -91,14 +100,14 @@ export default async function HemPage() {
     sb.from("studio_bank_tx").select("tx_date,description,amount,currency,matched_receipt,matched_invoice,imported_at,category")
       .eq("user_id", ownerId).gte("tx_date", yearStart),
     sb.from("studio_tasks").select("title,due_at,status,priority").eq("user_id", ownerId).eq("status", "open"),
-    sb.from("studio_invoices").select("status,total,due_date").eq("user_id", ownerId),
+    sb.from("studio_invoices").select("status,total,due_date,currency").eq("user_id", ownerId),
   ]);
 
   const unmatchedOut = (bankTx || [])
     .filter((t) => Number(t.amount) < 0 && !t.matched_receipt && !t.matched_invoice)
     .sort((a, b) => Number(a.amount) - Number(b.amount));
 
-  const advice = buildAdvice({ today, bankTx: bankTx || [], receipts: data.receipts, invoices: invoices || [], tasks: tasks || [], settings: data.settings });
+  const advice = buildAdvice({ today, bankTx: bankTx || [], receipts: data.receipts, invoices: invoices || [], tasks: tasks || [], settings: data.settings, locale });
   const first = advice[0] || null;
 
   /* The quarter that is actually DUE, not the one we are standing in. From
@@ -127,6 +136,7 @@ export default async function HemPage() {
   const r49 = Number(moms.rutor.r49 || 0);
 
   const sentences = laget({
+    locale,
     resultat: data.resultat, skatt: data.skatt, kvar: data.kvar, moms, quarter,
     unmatchedOut, overdueInvoices: data.tiles.overdue, year: data.year,
   });
@@ -153,7 +163,7 @@ export default async function HemPage() {
       label: S.costs(data.year),
       value: data.resultat.kostnader,
       tone: "ink",
-      caption: S.noIncome,
+      caption: S.noIncome(`${new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 }).format(Math.round(Number(data.resultat.kostnader || 0)))} kr`),
       cta: { href: "/bank", label: S.addIncome },
     };
   } else {
@@ -171,7 +181,10 @@ export default async function HemPage() {
       ? { href: "/dashboard", label: S.yours, value: data.kvar, tone: data.kvar < 0 ? "crit" : "brand", note: S.afterTax }
       : { href: "/moms", label: "Moms", value: Math.abs(r49), tone: r49 < 0 ? "good" : undefined, note: `kr ${r49 < 0 ? S.back : S.pay} · ${quarter.label}` },
     { href: "/finansiering", label: S.tax, value: data.skatt.total, note: S.setAside },
-    { href: "/invoices", label: S.unpaid, value: data.tiles.unpaid, note: S.unpaidNote(data.tiles.overdue) },
+    { href: "/invoices", label: S.unpaid, value: data.tiles.unpaid, note: S.unpaidNote(data.tiles.overdue, data.tiles.unpaidApprox) },
+    noIncome
+      ? { href: "/invoices", label: S.incomeTile, value: data.resultat.intakter, note: S.krThisYear }
+      : { href: "/receipts", label: S.costsTile, value: data.resultat.kostnader, note: S.krThisYear },
   ];
 
   const name = data.settings?.business_name || "din verksamhet";
@@ -181,32 +194,90 @@ export default async function HemPage() {
     S.q3,
   ];
 
+  /* ── Maybe-gridens kurva: sex månaders kostnader, verkliga siffror eller
+     ingen kurva alls. Oomräknade utlandsposter hålls utanför — hellre en
+     kurva som är sann än en som är komplett. ── */
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+    months.push({ y: d.getUTCFullYear(), m: d.getUTCMonth(),
+      label: d.toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { month: "short", timeZone: "UTC" }) });
+  }
+  const costSeries = months.map(() => 0);
+  for (const r of data.receipts || []) {
+    if (r.is_business === false) continue;
+    const d = new Date(r.receipt_date);
+    const idx = months.findIndex((mm) => mm.y === d.getUTCFullYear() && mm.m === d.getUTCMonth());
+    if (idx < 0) continue;
+    costSeries[idx] += Number(r.total_sek ?? ((r.currency || "SEK") === "SEK" ? r.total : 0)) || 0;
+  }
+  const costNow = costSeries[5], costPrev = costSeries[4];
+  const showCurve = !momsOwns && costSeries.some((v) => v > 0);
+
+  const heroColor = hero.tone === "good" ? "text-up" : hero.tone === "crit" ? "text-down" : "text-ink";
+  const chipCls = hero.chipTone === "crit" ? "bg-crit-bg text-crit" : hero.chipTone === "warn" ? "bg-warn-bg text-warn" : "bg-good-bg text-good";
+  const lm = money(Math.round(Math.abs(Number(hero.value) || 0)), { decimals: 0 });
+
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4">
       <div className="flex items-baseline justify-between">
         <span className="micro-label">{dateProse(today)} · {name}</span>
-        <Link href="/dashboard" className="text-[12.5px] text-ink-3 underline underline-offset-2">Siffror</Link>
+        <Link href="/dashboard" className="text-[12.5px] text-ink-3 underline underline-offset-2">{S.numbers}</Link>
       </div>
 
-      {/* ── Hjälten ── */}
-      <HemHero {...hero} />
+      {/* ── Lead-kortet — Maybe-stil: etikett, siffra, delta, kurva ── */}
+      <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="micro-label">{hero.label}</span>
+          {hero.chip && (
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${chipCls}`}>
+              <span className="size-1.5 rounded-full bg-current" />
+              {hero.chip}
+            </span>
+          )}
+        </div>
 
-      {/* Läget — the assistant's opening line, quiet, right under the number. */}
-      <p className="px-1 text-[14px] leading-relaxed text-ink-2">
-        {sentences[0]}{sentences[1] ? ` ${sentences[1]}` : ""}{" "}
-        <Link href="/brief" className="whitespace-nowrap text-ink-3 underline underline-offset-2">{S.moreBrief}</Link>
+        <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5">
+          <span className={`tnum font-mono text-[38px] font-medium leading-none tracking-[-0.02em] sm:text-[44px] ${heroColor}`}
+                lang="sv-SE" aria-label={lm.spoken}>
+            {lm.text.replace(/\s?kr$/, "")}
+          </span>
+          <span className="text-[15px] font-medium text-ink-3">kr</span>
+          {!momsOwns && <DeltaChip now={costNow} prev={costPrev} invert label={S.vsPrevMonth} />}
+        </div>
+
+        {showCurve && (
+          <div className="mt-5">
+            <Sparkline points={costSeries} width={640} height={88} strokeWidth={2} stretch className="block h-20 w-full text-down sm:h-24" />
+            <div className="mt-1.5 flex justify-between">
+              {months.map((mm) => (
+                <span key={`${mm.y}-${mm.m}`} className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-3">{mm.label}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <p className="mt-3 max-w-[58ch] text-[13px] leading-relaxed text-ink-2">{hero.caption}</p>
+        {hero.cta && (
+          <Link href={hero.cta.href}
+            className="mt-3.5 inline-block rounded-[var(--radius-ctl)] bg-brand px-4 py-2.5 text-[13.5px] font-semibold text-brand-ink no-underline">
+            {hero.cta.label}
+          </Link>
+        )}
+      </section>
+
+      {/* ── Mätarkorten ── */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tiles.map((t) => <Tile key={t.label} {...t} />)}
+      </div>
+
+      <p className="px-1 text-[12.5px] leading-relaxed text-ink-3">
+        {sentences[0]}{" "}
+        <Link href="/brief" className="whitespace-nowrap underline underline-offset-2">{S.moreBrief}</Link>
       </p>
       {data.resultat.oraknade > 0 && (
         <p className="px-1 text-[12.5px] text-warn">{S.unconverted(data.resultat.oraknade)}</p>
       )}
-
-      {/* Pengarna */}
-      <section className="flex flex-col gap-1.5">
-        <span className="micro-label">{S.money}</span>
-        <div className="grid grid-cols-3 gap-2 max-[440px]:grid-cols-1">
-          {tiles.map((t) => <Tile key={t.label} {...t} />)}
-        </div>
-      </section>
 
       {/* Gör i dag */}
       {first && (
@@ -248,11 +319,11 @@ export default async function HemPage() {
 
 function Tile({ href, label, value, note, tone }) {
   const m = money(Math.round(value), { decimals: 0 });
-  const color = tone === "good" ? "text-good" : tone === "crit" ? "text-crit" : tone === "brand" ? "text-brand" : "text-ink";
+  const color = tone === "good" ? "text-up" : tone === "crit" ? "text-down" : tone === "brand" ? "text-ink" : "text-ink";
   return (
     <Link href={href} className="flex min-w-0 flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-3 no-underline hover:border-border-firm">
       <span className="micro-label">{label}</span>
-      <span className={`tnum text-[18px] font-medium leading-none ${color}`} lang="sv-SE" aria-label={m.spoken}>
+      <span className={`tnum font-mono text-[20px] font-medium leading-none ${color}`} lang="sv-SE" aria-label={m.spoken}>
         {m.text.replace(/\s?kr$/, "")}
       </span>
       <span className="text-[11px] leading-snug text-ink-3">{note}</span>
