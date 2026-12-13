@@ -28,6 +28,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import NumberFlow from "@number-flow/react";
 import { money, num, dateISO, dateProse, daysPhrase, pct } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 /* The form's own grouping. Boxes that are always shown carry `always`. */
 const GROUPS = [
@@ -81,7 +82,7 @@ function Kr({ value, decimals = 0, className = "", unit = false }) {
   );
 }
 
-function Severity({ level, title, children }) {
+function Severity({ level, title, children, S }) {
   const crit = level === "crit";
   return (
     <section
@@ -95,7 +96,7 @@ function Severity({ level, title, children }) {
             crit ? "text-crit" : "text-warn"
           }`}
         >
-          {crit ? "Åtgärda" : "Granska"}
+          {crit ? S.fix : S.review}
         </span>
         <h2 className={`text-[13.5px] font-medium ${crit ? "text-crit" : "text-warn"}`}>{title}</h2>
       </div>
@@ -116,6 +117,8 @@ function Meta({ label, children }) {
 /* ── Screen ───────────────────────────────────────────────────────────────── */
 
 export default function MomsClient({ data }) {
+  const { locale } = useT();
+  const S = STR[locale] || STR.sv;
   const router = useRouter();
   const params = useSearchParams();
   const [showCopy, setShowCopy] = useState(false);
@@ -149,7 +152,7 @@ export default function MomsClient({ data }) {
         className="flex gap-0.5 overflow-x-auto rounded-[var(--radius-ctl)] border border-border bg-raised p-[3px]"
         data-scroll-x
         role="group"
-        aria-label="Redovisningsperiod"
+        aria-label={S.periodAria}
       >
         {quarters.map((q) => (
           <button
@@ -171,12 +174,12 @@ export default function MomsClient({ data }) {
           <span className="micro-label">Ruta 49 · {period.label}</span>
           {filed && (
             <span className="rounded bg-good-bg px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-good">
-              Inlämnad
+              {S.filedChip}
             </span>
           )}
           {!fileReady && (
             <span className="rounded bg-crit-bg px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-crit">
-              Åtgärda
+              {S.fix}
             </span>
           )}
         </div>
@@ -192,7 +195,7 @@ export default function MomsClient({ data }) {
           <span className="hero-unit">kr</span>
           <span className="sr-only">{money(Math.abs(Math.round(rutor.r49)), { decimals: 0 }).spoken}</span>
         </div>
-        <p className="mt-2 text-[14.5px] text-ink-2">{refund ? "att få tillbaka" : "att betala"}</p>
+        <p className="mt-2 text-[14.5px] text-ink-2">{refund ? S.toGetBack : S.toPay}</p>
 
         <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-border pt-4">
           <span
@@ -205,30 +208,27 @@ export default function MomsClient({ data }) {
             }`}
           >
             <span className="size-1.5 rounded-full bg-current" />
-            {filed ? "Inlämnad" : daysPhrase(period.daysLeft)}
+            {filed ? S.filedChip : S.days(period.daysLeft)}
           </span>
-          <Meta label="Period">
+          <Meta label={S.mPeriod}>
             {dateISO(period.start)} – {dateISO(period.end)}
           </Meta>
-          <Meta label="Senast">{dateISO(period.deadline)}</Meta>
-          <Meta label="Underlag">
-            {num(counts.invoices)} fakturor · {num(counts.receipts)} kvitton
+          <Meta label={S.mDue}>{dateISO(period.deadline)}</Meta>
+          <Meta label={S.mEvidence}>
+            {S.evCounts(num(counts.invoices), num(counts.receipts))}
           </Meta>
-          <Meta label="Källa">
+          <Meta label={S.mSource}>
             {source === "huvudbok"
-              ? `Huvudbok · ${num(counts.verifikationer || 0)} verifikationer`
-              : "Underlag — ej bokfört"}
+              ? S.srcLedger(num(counts.verifikationer || 0))
+              : S.srcDocs}
           </Meta>
         </div>
       </section>
 
       {/* ── Law 05 — Åtgärda blocks ── */}
       {!fileReady && (
-        <Severity level="crit" title="Inte klar att lämna in">
-          <p className="mb-2.5 text-[13px] leading-relaxed text-ink-2">
-            {num(unconverted.length)} {unconverted.length === 1 ? "post" : "poster"} i utländsk valuta
-            saknar SEK-omräkning. Siffrorna nedan är därför för låga — de posterna är inte medräknade.
-          </p>
+        <Severity level="crit" title={S.notReady} S={S}>
+          <p className="mb-2.5 text-[13px] leading-relaxed text-ink-2">{S.fxBody(num(unconverted.length), unconverted.length === 1)}</p>
           <ul className="flex flex-col gap-1 font-mono text-[11.5px] text-ink-2">
             {unconverted.slice(0, 6).map((u, i) => (
               <li key={i}>
@@ -242,7 +242,7 @@ export default function MomsClient({ data }) {
 
       {/* ── Law 05 — Granska advises ── */}
       {warnings.length > 0 && (
-        <Severity level="warn" title="Kontrollera innan du lämnar in">
+        <Severity level="warn" title={S.checkFirst} S={S}>
           <ul className="flex flex-col gap-2 text-[13px] leading-relaxed text-ink-2">
             {warnings.map((w, i) => (
               <li key={i}>· {w}</li>
@@ -254,12 +254,12 @@ export default function MomsClient({ data }) {
       {/* ── Ruta för ruta. Ruled rows; every figure opens. ── */}
       <section className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">Ruta för ruta</h2>
+          <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">{S.boxByBox}</h2>
           <button
             onClick={() => setShowAll((s) => !s)}
             className="rounded-[var(--radius-ctl)] border border-border-firm px-2.5 py-1 font-mono text-[11.5px] font-medium text-ink-2 hover:text-ink"
           >
-            {showAll ? "Dölj tomma" : "Visa alla rutor"}
+            {showAll ? S.hideEmpty : S.showAll}
           </button>
         </div>
 
@@ -320,7 +320,7 @@ export default function MomsClient({ data }) {
         <div className="mt-1 grid grid-cols-[30px_1fr_auto] items-center gap-2.5 border-t-2 border-ink pt-3">
           <span className="font-mono text-[11.5px] text-ink-3">49</span>
           <span className="text-[13.5px] font-medium text-ink">
-            {refund ? "Moms att få tillbaka" : "Moms att betala"}
+            {refund ? S.vatBack : S.vatPay}
           </span>
           <Kr
             value={Math.abs(Math.round(rutor.r49))}
@@ -334,21 +334,21 @@ export default function MomsClient({ data }) {
       <section className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">Skriv in hos Skatteverket</h2>
-            <p className="mt-0.5 text-[12.5px] text-ink-3">Endast rutor med belopp, i formulärets ordning.</p>
+            <h2 className="text-[15.5px] font-medium tracking-[-0.01em]">{S.enterSkv}</h2>
+            <p className="mt-0.5 text-[12.5px] text-ink-3">{S.enterSub}</p>
           </div>
           <button
             onClick={() => setShowCopy((s) => !s)}
             disabled={!fileReady}
             className="shrink-0 rounded-[var(--radius-ctl)] bg-brand px-3.5 py-2 text-[13px] font-semibold text-brand-ink disabled:opacity-40"
           >
-            {showCopy ? "Dölj" : "Visa"}
+            {showCopy ? S.hide : S.show}
           </button>
         </div>
 
         {!fileReady && (
           <p className="mt-2.5 text-[12.5px] text-ink-3">
-            Låst tills omräkningen är gjord — annars skriver du in siffror som är för låga.
+            {S.locked}
           </p>
         )}
 
@@ -375,8 +375,7 @@ export default function MomsClient({ data }) {
               </div>
             </div>
             <p className="mt-2.5 text-[12px] leading-relaxed text-ink-3">
-              Kontrollera även de två frågorna överst i formuläret om handel med andra länder.
-              Rutorna 20–24 ovan avgör svaret.
+              {S.twoQuestions}
             </p>
           </>
         )}
@@ -385,18 +384,18 @@ export default function MomsClient({ data }) {
       {/* ── Underlag ── */}
       {allLines.length > 0 && (
         <section className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5">
-          <h2 className="mb-1 text-[15.5px] font-medium tracking-[-0.01em]">Underlag</h2>
+          <h2 className="mb-1 text-[15.5px] font-medium tracking-[-0.01em]">{S.evidenceH}</h2>
           <p className="mb-3 text-[12.5px] text-ink-3">
-            Varje siffra ovan kommer härifrån. {num(allLines.length)} poster i {period.label}.
+            {S.evidenceSub(num(allLines.length), period.label)}
           </p>
           <div data-scroll-x>
             <table className="w-full min-w-[420px] border-collapse">
               <thead>
                 <tr>
-                  <th className="micro-label border-b border-border px-2 py-1.5 text-left">Datum</th>
-                  <th className="micro-label border-b border-border px-2 py-1.5 text-left">Post</th>
-                  <th className="micro-label border-b border-border px-2 py-1.5 text-right">Ruta</th>
-                  <th className="micro-label border-b border-border px-2 py-1.5 text-right">Belopp</th>
+                  <th className="micro-label border-b border-border px-2 py-1.5 text-left">{S.thDate}</th>
+                  <th className="micro-label border-b border-border px-2 py-1.5 text-left">{S.thItem}</th>
+                  <th className="micro-label border-b border-border px-2 py-1.5 text-right">{S.thBox}</th>
+                  <th className="micro-label border-b border-border px-2 py-1.5 text-right">{S.thAmount}</th>
                 </tr>
               </thead>
               <tbody>
@@ -424,10 +423,63 @@ export default function MomsClient({ data }) {
       )}
 
       <p className="px-1 pb-2 text-[12px] leading-relaxed text-ink-3">
-        Beloppen i rutorna är avrundade till hela kronor, så som Skatteverket tar emot dem.
-        Där avrundningen skiljer sig från underlaget visas båda. Perioden redovisas enligt
-        kontantmetoden, med deklaration senast {dateProse(period.deadline)}.
+        {S.footer(period.deadline)}
       </p>
     </div>
   );
 }
+
+
+/* Två språk. Rut-texterna i GROUPS förblir svenska i båda lägena med avsikt:
+   de citerar Skatteverkets formulär ordagrant, och det är mot det formuläret
+   användaren jämför när deklarationen skrivs in. */
+const STR = {
+  sv: {
+    periodAria: "Redovisningsperiod",
+    filedChip: "Inlämnad", fix: "Åtgärda", review: "Granska",
+    toGetBack: "att få tillbaka", toPay: "att betala",
+    days: (d) => daysPhrase(d),
+    mPeriod: "Period", mDue: "Senast", mEvidence: "Underlag", mSource: "Källa",
+    evCounts: (i, k) => `${i} fakturor · ${k} kvitton`,
+    srcLedger: (n) => `Huvudbok · ${n} verifikationer`,
+    srcDocs: "Underlag — ej bokfört",
+    notReady: "Inte klar att lämna in",
+    checkFirst: "Kontrollera innan du lämnar in",
+    fxBody: (n, one) => `${n} ${one ? "post" : "poster"} i utländsk valuta saknar SEK-omräkning. Siffrorna nedan är därför för låga — de posterna är inte medräknade.`,
+    boxByBox: "Ruta för ruta", showAll: "Visa alla rutor", hideEmpty: "Dölj tomma",
+    vatBack: "Moms att få tillbaka", vatPay: "Moms att betala",
+    enterSkv: "Skriv in hos Skatteverket",
+    enterSub: "Endast rutor med belopp, i formulärets ordning.",
+    show: "Visa", hide: "Dölj",
+    locked: "Låst tills omräkningen är gjord — annars skriver du in siffror som är för låga.",
+    twoQuestions: "Kontrollera även de två frågorna överst i formuläret om handel med andra länder. Rutorna 20–24 ovan avgör svaret.",
+    evidenceH: "Underlag",
+    evidenceSub: (n, label) => `Varje siffra ovan kommer härifrån. ${n} poster i ${label}.`,
+    thDate: "Datum", thItem: "Post", thBox: "Ruta", thAmount: "Belopp",
+    footer: (deadline) => `Beloppen i rutorna är avrundade till hela kronor, så som Skatteverket tar emot dem. Där avrundningen skiljer sig från underlaget visas båda. Perioden redovisas enligt kontantmetoden, med deklaration senast ${dateProse(deadline)}.`,
+  },
+  en: {
+    periodAria: "Reporting period",
+    filedChip: "Filed", fix: "Fix", review: "Review",
+    toGetBack: "to get back", toPay: "to pay",
+    days: (d) => (d < 0 ? `${-d} days late` : d === 0 ? "due today" : `${d} days left`),
+    mPeriod: "Period", mDue: "Due", mEvidence: "Evidence", mSource: "Source",
+    evCounts: (i, k) => `${i} invoices · ${k} receipts`,
+    srcLedger: (n) => `Ledger · ${n} verifikationer`,
+    srcDocs: "Source docs — not yet booked",
+    notReady: "Not ready to file",
+    checkFirst: "Check before you file",
+    fxBody: (n, one) => `${n} ${one ? "entry" : "entries"} in foreign currency lack SEK conversion. The figures below are therefore too low — those entries are not included.`,
+    boxByBox: "Box by box", showAll: "Show all boxes", hideEmpty: "Hide empty",
+    vatBack: "VAT to get back", vatPay: "VAT to pay",
+    enterSkv: "Enter at Skatteverket",
+    enterSub: "Only boxes with amounts, in the form's order. Box texts stay in Swedish — they quote the official form.",
+    show: "Show", hide: "Hide",
+    locked: "Locked until the currency conversion is done — otherwise you would enter figures that are too low.",
+    twoQuestions: "Also check the two questions at the top of the form about trade with other countries. Boxes 20–24 above decide the answer.",
+    evidenceH: "Evidence",
+    evidenceSub: (n, label) => `Every figure above comes from here. ${n} entries in ${label}.`,
+    thDate: "Date", thItem: "Item", thBox: "Box", thAmount: "Amount",
+    footer: (deadline) => `The box amounts are rounded to whole kronor, as Skatteverket receives them. Where rounding differs from the source, both are shown. The period follows kontantmetoden (cash basis), with the declaration due ${new Date(deadline).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`,
+  },
+};
