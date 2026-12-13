@@ -12,11 +12,12 @@
     "import-kvitton": "node scripts/importera-kvitton.mjs",
     "fx": "node scripts/backfill-fx.mjs",
     "aterstall": "node scripts/aterstall.mjs",
-    "test": "node tests/skatt.test.mjs",
+    "test": "node tests/skatt.test.mjs && node tests/bokforing.test.mjs",
     "sie": "node scripts/sie.mjs",
     "kontera": "node scripts/kontera.mjs",
     "momsstatus": "node scripts/momsstatus.mjs",
-    "arkivplan": "node scripts/arkivplan.mjs"
+    "arkivplan": "node scripts/arkivplan.mjs",
+    "bokfor": "node scripts/bokfor.mjs"
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",

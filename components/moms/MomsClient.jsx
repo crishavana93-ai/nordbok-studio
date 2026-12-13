@@ -122,7 +122,7 @@ export default function MomsClient({ data }) {
   const [showAll, setShowAll] = useState(false);
   const [openRuta, setOpenRuta] = useState(null);
 
-  const { period, quarters, rutor, warnings, unconverted, fileReady, counts, lines, filed } = data;
+  const { period, quarters, rutor, warnings, unconverted, fileReady, counts, lines, filed, source } = data;
   const refund = rutor.r49 < 0;
   const urgency = period.daysLeft <= 3 ? "crit" : period.daysLeft <= 14 ? "warn" : "good";
 
@@ -213,6 +213,11 @@ export default function MomsClient({ data }) {
           <Meta label="Senast">{dateISO(period.deadline)}</Meta>
           <Meta label="Underlag">
             {num(counts.invoices)} fakturor · {num(counts.receipts)} kvitton
+          </Meta>
+          <Meta label="Källa">
+            {source === "huvudbok"
+              ? `Huvudbok · ${num(counts.verifikationer || 0)} verifikationer`
+              : "Underlag — ej bokfört"}
           </Meta>
         </div>
       </section>

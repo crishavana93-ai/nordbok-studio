@@ -20,6 +20,19 @@ export default function SwReg() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
 
+    /* I utveckling är en service worker bara i vägen: dev-chunkar har inga
+       hashade filnamn, så cache-first serverar gamla chunkar för evigt och
+       sidan "laddar" i tio minuter medan terminalen inte ser en enda request.
+       Avregistrera allt och töm cacharna, så självläker en maskin som har en
+       gammal worker kvar. NODE_ENV skrivs in i klientbygget av Next. */
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+      if (typeof caches !== "undefined") {
+        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+      }
+      return;
+    }
+
     let reloading = false;
     const onControllerChange = () => {
       if (reloading) return;
