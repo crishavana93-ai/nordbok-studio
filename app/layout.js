@@ -17,7 +17,8 @@ const plexMono = IBM_Plex_Mono({
 });
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/nav/BottomNav";
-import { LocaleProvider, LOCALE_COOKIE, DEFAULT_LOCALE } from "@/lib/i18n";
+import { LocaleProvider } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 import { cookies } from "next/headers";
 import SwReg from "@/components/SwReg";
 import InstallPrompt from "@/components/InstallPrompt";
@@ -48,8 +49,7 @@ export const metadata = {
 
 export default async function RootLayout({ children }) {
   const sb = await serverClient();
-  const jar = await cookies();
-  const locale = jar.get(LOCALE_COOKIE)?.value || DEFAULT_LOCALE;
+  const locale = await getLocale();
   const { data: { user } } = await sb.auth.getUser();
   // Only meaningful once a membership exists; OwnerSwitcher renders nothing for one owner.
   const ownerCtx = user ? await getOwnerContext() : null;
