@@ -29,6 +29,7 @@ create policy own_bank_conn on public.studio_bank_connections
 -- say "Revolut Pro · synkad 14.02".
 alter table public.studio_bank_tx add column if not exists external_id text;
 alter table public.studio_bank_tx add column if not exists account_uid text;
+-- Fullt (ej partiellt) index: ON CONFLICT i bank-syncen kan inte träffa ett
+-- partiellt index. NULL-rader från CSV/PDF-import krockar aldrig med varandra.
 create unique index if not exists studio_bank_tx_external
-  on public.studio_bank_tx (user_id, account_uid, external_id)
-  where external_id is not null;
+  on public.studio_bank_tx (user_id, account_uid, external_id);
