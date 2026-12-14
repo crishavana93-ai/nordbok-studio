@@ -46,21 +46,27 @@
 :root {
   color-scheme: light;
 
-  --ground: #fafafa;    /* Maybe-light 13 dec: zinc-neutral, grönstick borta */
-  --surface: #ffffff;
-  --raised: #f4f4f5;
-  --border: rgba(24, 24, 27, 0.10);
-  --border-firm: rgba(24, 24, 27, 0.22);
+  /* Relay-varm 14 dec: papper i stället för zink. Varmt bläck i djup skog. */
+  --ground: #f6f3eb;
+  --surface: #fdfcf7;
+  --raised: #efeadd;
+  --border: rgba(16, 54, 42, 0.12);
+  --border-firm: rgba(16, 54, 42, 0.26);
 
-  --ink: #18181b;
-  --ink-2: rgba(24, 24, 27, 0.62);
-  --ink-3: rgba(24, 24, 27, 0.42);
+  --ink: #132a20;
+  --ink-2: rgba(19, 42, 32, 0.64);
+  --ink-3: rgba(19, 42, 32, 0.45);
 
   /* Chrome and actions only. Never a figure.
-     Full Maybe 13 dec: knappen är nära-svart; skogen är pensionerad som fyllnad.
-     Grönt finns nu bara i datan (--up). */
-  --brand: #18181b;
-  --brand-ink: #fafafa;
+     Relay-varm 14 dec: skogen är tillbaka som bläck och knapp — papper + skog
+     + en lime-accent. Siffrorna förblir mono; färg bor i datan. */
+  --brand: #10362a;
+  --brand-ink: #f6f3eb;
+
+  /* Accent — björklöv. EN ljus accent: primär-CTA och enstaka positiva chips.
+     Aldrig ytor, aldrig löptext, aldrig datafärg. */
+  --accent: #d7e96a;
+  --accent-ink: #10362a;
 
   /* Data series — fixed order, never cycled. Validated all-pairs in both modes:
      deutan ΔE 9.2, normal-vision ΔE 24.0. A fourth slot fails.
@@ -71,7 +77,9 @@
      (ΔE 9.2 / 9.4), normal-vision separation (ΔE 27.6 / 26.5), contrast.
      Light-mode #1baf7a sits at 2.82:1 — under 3:1 — which is why MonthlyChart
      ships a table view. That table is the relief for this WARN; do not delete it.
-     Re-run the validator before touching any of these six values. */
+     Re-run the validator before touching any of these six values.
+     14 dec: ljusa ytan är nu #fdfcf7 (papper) — nära nog #ffffff, men kör om
+     valideringen vid nästa färgpass. */
   --s1: #2a78d6;
   --s2: #eb6834;
   --s3: #1baf7a;
@@ -122,6 +130,8 @@
     --crit-bg: rgba(227, 123, 116, 0.14);
     --up: #34d399;
     --down: #fb7185;
+    --accent: #b9d14e;
+    --accent-ink: #122a20;
     --shadow-card: none;
     --shadow-sheet: 0 -8px 40px -8px rgb(0 0 0 / 0.7);
   }
@@ -150,6 +160,8 @@
   --crit-bg: rgba(227, 123, 116, 0.14);
   --up: #34d399;
   --down: #fb7185;
+  --accent: #b9d14e;
+  --accent-ink: #122a20;
   --shadow-card: none;
   --shadow-sheet: 0 -8px 40px -8px rgb(0 0 0 / 0.7);
 }
@@ -177,6 +189,8 @@
   --color-crit-bg: var(--crit-bg);
   --color-up: var(--up);
   --color-down: var(--down);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
 }
 
 body {

@@ -260,7 +260,7 @@ export default async function HemPage() {
         <p className="mt-3 max-w-[58ch] text-[13px] leading-relaxed text-ink-2">{hero.caption}</p>
         {hero.cta && (
           <Link href={hero.cta.href}
-            className="mt-3.5 inline-block rounded-[var(--radius-ctl)] bg-brand px-4 py-2.5 text-[13.5px] font-semibold text-brand-ink no-underline">
+            className="mt-3.5 inline-block rounded-[var(--radius-ctl)] bg-accent px-4 py-2.5 text-[13.5px] font-semibold text-accent-ink no-underline">
             {hero.cta.label}
           </Link>
         )}
@@ -271,7 +271,7 @@ export default async function HemPage() {
         {tiles.map((t) => <Tile key={t.label} {...t} />)}
       </div>
 
-      <p className="px-1 text-[12.5px] leading-relaxed text-ink-3">
+      <p className="px-1 text-[15px] italic leading-relaxed text-ink-2 [font-family:var(--font-serif-display)]">
         {sentences[0]}{" "}
         <Link href="/brief" className="whitespace-nowrap underline underline-offset-2">{S.moreBrief}</Link>
       </p>

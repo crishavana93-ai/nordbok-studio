@@ -2,7 +2,7 @@
 // layer order — see the comment at the top of that file. Do not add CSS imports
 // here; that is how the app ended up with two systems fighting each other.
 import "./tailwind.css";
-import { Geist, IBM_Plex_Mono } from "next/font/google";
+import { Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 
 // Direction A depends on real type. IBM Plex Sans at 400/500/600 — there is no
 // 700 in this system (see the note at the top of tokens.css). next/font
@@ -14,6 +14,11 @@ const geistSans = Geist({
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"], weight: ["400", "500"],
   variable: "--font-plex-mono", display: "swap",
+});
+/* Relay-varm 14 dec: serif-kursiv för de mänskliga meningarna — läget, aldrig siffror. */
+const serifDisplay = Instrument_Serif({
+  subsets: ["latin"], weight: "400", style: ["normal", "italic"],
+  variable: "--font-serif-display", display: "swap",
 });
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/nav/BottomNav";
@@ -68,7 +73,7 @@ export default async function RootLayout({ children }) {
   }
 
   return (
-    <html lang={locale} className={`${geistSans.variable} ${plexMono.variable}`}>
+    <html lang={locale} className={`${geistSans.variable} ${plexMono.variable} ${serifDisplay.variable}`}>
       <body>
         <LocaleProvider locale={locale}>
         {user ? (
