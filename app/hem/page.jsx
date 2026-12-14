@@ -260,7 +260,7 @@ export default async function HemPage() {
           ? { now: costNow, prev: costPrev, invert: true, label: S.vsPrevMonth }
           : { now: netNow, prev: netPrev, label: S.vsPrevMonth }}
         series={momsOwns || yearSeries.length < 2 ? [] : yearSeries}
-        scrubLabel={S.resultTo}
+        scrubPrefix={locale === "en" ? "result through" : "resultat t.o.m."}
         locale={locale}
       />
 

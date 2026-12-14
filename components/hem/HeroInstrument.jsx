@@ -36,7 +36,7 @@ function smoothPath(pts) {
 
 export default function HeroInstrument({
   label, chip, chipCls, value, valueTone = "ink", caption, cta,
-  delta, series = [], scrubLabel, locale = "sv",
+  delta, series = [], scrubPrefix = "", locale = "sv",
 }) {
   const W = 640, H = 96, PAD = 6;
   const ref = useRef(null);
@@ -67,7 +67,7 @@ export default function HeroInstrument({
   const loc = locale === "en" ? "en-GB" : "sv-SE";
   const scrubbing = idx != null && series[idx];
   const shown = scrubbing ? series[idx].cum : value;
-  const shownLabel = scrubbing ? scrubLabel(series[idx].label) : label;
+  const shownLabel = scrubbing ? `${scrubPrefix} ${series[idx].label}` : label;
   const toneCls = scrubbing
     ? (series[idx].cum >= 0 ? "text-up" : "text-down")
     : valueTone === "good" ? "text-up" : valueTone === "crit" ? "text-down" : "text-ink";
