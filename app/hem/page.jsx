@@ -22,8 +22,7 @@ import { quartersOf, computeMoms } from "@/lib/moms";
 import { withinPeriod } from "@/lib/tid.js";
 import { money, dateProse } from "@/lib/format";
 import { getLocale } from "@/lib/locale-server";
-import Sparkline from "@/components/ui/Sparkline";
-import DeltaChip from "@/components/ui/DeltaChip";
+import HeroInstrument from "@/components/hem/HeroInstrument";
 import AskBox from "./AskBox";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +47,7 @@ const STR = {
     unpaid: "Obetalt",
     unpaidNote: (n, approx) => (n > 0 ? `kr ute${approx ? ", omräknat" : ""} · ${n} förfallna` : "kr i utestående fakturor"),
     numbers: "Siffror",
+    resultTo: (m) => `resultat t.o.m. ${m}`,
     money: "Pengarna", doToday: "Gör i dag", askMe: "Fråga mig",
     moreBrief: "Mer i veckobrevet", nMoreBrief: (n) => `${n} till i veckobrevet`,
     unconverted: (n) => `${n} poster i utländsk valuta är inte omräknade och saknas i siffrorna ovan.`,
@@ -75,6 +75,7 @@ const STR = {
     unpaid: "Unpaid",
     unpaidNote: (n, approx) => (n > 0 ? `kr out${approx ? ", converted" : ""} · ${n} overdue` : "kr in outstanding invoices"),
     numbers: "Numbers",
+    resultTo: (m) => `result through ${m}`,
     money: "Money", doToday: "Do today", askMe: "Ask me",
     moreBrief: "More in the weekly brief", nMoreBrief: (n) => `${n} more in the weekly brief`,
     unconverted: (n) => `${n} foreign-currency items are not converted and are missing from the figures above.`,
@@ -96,11 +97,12 @@ export default async function HemPage() {
   const today = new Date();
   const yearStart = `${data.year}-01-01`;
 
-  const [{ data: bankTx }, { data: tasks }, { data: invoices }] = await Promise.all([
+  const [{ data: bankTx }, { data: tasks }, { data: invoices }, { data: recYear }] = await Promise.all([
     sb.from("studio_bank_tx").select("tx_date,description,amount,currency,matched_receipt,matched_invoice,imported_at,category,account_uid")
       .eq("user_id", ownerId).gte("tx_date", yearStart),
     sb.from("studio_tasks").select("title,due_at,status,priority").eq("user_id", ownerId).eq("status", "open"),
-    sb.from("studio_invoices").select("status,total,due_date,currency").eq("user_id", ownerId),
+    sb.from("studio_invoices").select("status,total,due_date,currency,paid_at,total_sek").eq("user_id", ownerId),
+    sb.from("studio_receipts").select("receipt_date,total,total_sek,currency,is_business").eq("user_id", ownerId).gte("receipt_date", yearStart),
   ]);
 
   const bizTx = (await import("@/lib/pockets.js")).filterBusiness(bankTx, data.settings);
@@ -213,11 +215,30 @@ export default async function HemPage() {
     costSeries[idx] += Number(r.total_sek ?? ((r.currency || "SEK") === "SEK" ? r.total : 0)) || 0;
   }
   const costNow = costSeries[5], costPrev = costSeries[4];
-  const showCurve = !momsOwns && costSeries.some((v) => v > 0);
 
-  const heroColor = hero.tone === "good" ? "text-up" : hero.tone === "crit" ? "text-down" : "text-ink";
+  /* ── Instrumentkurvan: årets ackumulerade resultat — verkliga punkter,
+     månad för månad, aldrig påhittade. ── */
+  const mShort = (m) => new Date(Date.UTC(data.year, m, 1)).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { month: "short", timeZone: "UTC" });
+  const mNow = today.getUTCFullYear() === data.year ? today.getUTCMonth() : 11;
+  const incM = Array(12).fill(0), cstM = Array(12).fill(0);
+  for (const i of invoices || []) {
+    if (i.status !== "paid" || !i.paid_at || !String(i.paid_at).startsWith(String(data.year))) continue;
+    incM[new Date(i.paid_at).getUTCMonth()] += Number(i.total_sek ?? ((i.currency || "SEK") === "SEK" ? i.total : 0)) || 0;
+  }
+  for (const r of recYear || []) {
+    if (r.is_business === false) continue;
+    cstM[new Date(r.receipt_date).getUTCMonth()] += Number(r.total_sek ?? ((r.currency || "SEK") === "SEK" ? r.total : 0)) || 0;
+  }
+  let cum = 0;
+  const yearSeries = [];
+  for (let m = 0; m <= mNow; m++) {
+    cum += incM[m] - cstM[m];
+    yearSeries.push({ label: mShort(m), net: Math.round(incM[m] - cstM[m]), cum: Math.round(cum) });
+  }
+  const netNow = Math.round(incM[mNow] - cstM[mNow]);
+  const netPrev = mNow > 0 ? Math.round(incM[mNow - 1] - cstM[mNow - 1]) : null;
+
   const chipCls = hero.chipTone === "crit" ? "bg-crit-bg text-crit" : hero.chipTone === "warn" ? "bg-warn-bg text-warn" : "bg-good-bg text-good";
-  const lm = money(Math.round(Math.abs(Number(hero.value) || 0)), { decimals: 0 });
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4">
@@ -226,46 +247,22 @@ export default async function HemPage() {
         <Link href="/dashboard" className="text-[12.5px] text-ink-3 underline underline-offset-2">{S.numbers}</Link>
       </div>
 
-      {/* ── Lead-kortet — Maybe-stil: etikett, siffra, delta, kurva ── */}
-      <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="micro-label">{hero.label}</span>
-          {hero.chip && (
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${chipCls}`}>
-              <span className="size-1.5 rounded-full bg-current" />
-              {hero.chip}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2.5">
-          <span className={`tnum font-mono text-[38px] font-medium leading-none tracking-[-0.02em] sm:text-[44px] ${heroColor}`}
-                lang="sv-SE" aria-label={lm.spoken}>
-            {lm.text.replace(/\s?kr$/, "")}
-          </span>
-          <span className="text-[15px] font-medium text-ink-3">kr</span>
-          {!momsOwns && <DeltaChip now={costNow} prev={costPrev} invert label={S.vsPrevMonth} />}
-        </div>
-
-        {showCurve && (
-          <div className="mt-5">
-            <Sparkline points={costSeries} width={640} height={88} strokeWidth={2} stretch className="block h-20 w-full text-down sm:h-24" />
-            <div className="mt-1.5 flex justify-between">
-              {months.map((mm) => (
-                <span key={`${mm.y}-${mm.m}`} className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-3">{mm.label}</span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <p className="mt-3 max-w-[58ch] text-[13px] leading-relaxed text-ink-2">{hero.caption}</p>
-        {hero.cta && (
-          <Link href={hero.cta.href}
-            className="mt-3.5 inline-block rounded-[var(--radius-ctl)] bg-accent px-4 py-2.5 text-[13.5px] font-semibold text-accent-ink no-underline">
-            {hero.cta.label}
-          </Link>
-        )}
-      </section>
+      {/* ── Instrumentet — styrelsens steg 3: kurvan frågar, siffran svarar ── */}
+      <HeroInstrument
+        label={hero.label}
+        chip={hero.chip || null}
+        chipCls={chipCls}
+        value={Math.abs(Number(hero.value) || 0)}
+        valueTone={hero.tone}
+        caption={hero.caption}
+        cta={hero.cta || null}
+        delta={momsOwns ? null : noIncome
+          ? { now: costNow, prev: costPrev, invert: true, label: S.vsPrevMonth }
+          : { now: netNow, prev: netPrev, label: S.vsPrevMonth }}
+        series={momsOwns || yearSeries.length < 2 ? [] : yearSeries}
+        scrubLabel={S.resultTo}
+        locale={locale}
+      />
 
       {/* ── Mätarkorten ── */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
