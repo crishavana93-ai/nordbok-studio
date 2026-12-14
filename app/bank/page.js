@@ -60,7 +60,9 @@ export default function BankPage() {
       reportErrorAsync(error, { scope: "ui/bank" });
       setTxs([]); return;
     }
-    setTxs(data || []);
+    const { data: bizRow } = await sb.from("studio_settings").select("business_account_uids").eq("user_id", ownerId).maybeSingle();
+    const biz = Array.isArray(bizRow?.business_account_uids) ? bizRow.business_account_uids : [];
+    setTxs(biz.length ? (data || []).filter((t) => !t.account_uid || biz.includes(t.account_uid)) : (data || []));
 
     /* Underlagen som transaktionerna ska matchas mot. Utan dem har
        avstämningen ingenting att jämföra med. */

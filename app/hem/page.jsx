@@ -97,13 +97,14 @@ export default async function HemPage() {
   const yearStart = `${data.year}-01-01`;
 
   const [{ data: bankTx }, { data: tasks }, { data: invoices }] = await Promise.all([
-    sb.from("studio_bank_tx").select("tx_date,description,amount,currency,matched_receipt,matched_invoice,imported_at,category")
+    sb.from("studio_bank_tx").select("tx_date,description,amount,currency,matched_receipt,matched_invoice,imported_at,category,account_uid")
       .eq("user_id", ownerId).gte("tx_date", yearStart),
     sb.from("studio_tasks").select("title,due_at,status,priority").eq("user_id", ownerId).eq("status", "open"),
     sb.from("studio_invoices").select("status,total,due_date,currency").eq("user_id", ownerId),
   ]);
 
-  const unmatchedOut = (bankTx || [])
+  const bizTx = (await import("@/lib/pockets.js")).filterBusiness(bankTx, data.settings);
+  const unmatchedOut = bizTx
     .filter((t) => Number(t.amount) < 0 && !t.matched_receipt && !t.matched_invoice)
     .sort((a, b) => Number(a.amount) - Number(b.amount));
 

@@ -109,16 +109,16 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ground: #0f1311;
+    --ground: #0d1713;
     --surface: #171c19;
-    --raised: #1e2420;
+    --raised: #202b25;
     --border: rgba(226, 238, 231, 0.15);
     --border-firm: rgba(226, 238, 231, 0.30);
-    --ink: #edf2ee;
+    --ink: #f0f4ed;
     --ink-2: rgba(237, 242, 238, 0.67);
     --ink-3: rgba(237, 242, 238, 0.43);
-    --brand: #e6e0cf;          /* bone — see rule 2 above */
-    --brand-ink: #14110a;
+    --brand: #cfe36a;          /* björklöv — mörk skog 14 dec */
+    --brand-ink: #10231b;
     --s1: #3987e5;
     --s2: #d95926;
     --s3: #199e70;
@@ -139,16 +139,16 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0f1311;
-  --surface: #171c19;
-  --raised: #1e2420;
+  --ground: #0d1713;   /* mörk skog 14 dec: grunden är skogen, inte beige */
+  --surface: #171c19;  /* orörd — s1/s2/s3 är validerade mot exakt denna */
+  --raised: #202b25;
   --border: rgba(226, 238, 231, 0.15);
   --border-firm: rgba(226, 238, 231, 0.30);
-  --ink: #edf2ee;
+  --ink: #f0f4ed;
   --ink-2: rgba(237, 242, 238, 0.67);
   --ink-3: rgba(237, 242, 238, 0.43);
-  --brand: #e6e0cf;
-  --brand-ink: #14110a;
+  --brand: #cfe36a;          /* björklöv — mörk skog 14 dec */
+  --brand-ink: #10231b;
   --s1: #3987e5;
   --s2: #d95926;
   --s3: #199e70;

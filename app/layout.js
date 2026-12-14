@@ -73,7 +73,7 @@ export default async function RootLayout({ children }) {
   }
 
   return (
-    <html lang={locale} className={`${geistSans.variable} ${plexMono.variable} ${serifDisplay.variable}`}>
+    <html lang={locale} data-theme="dark" className={`${geistSans.variable} ${plexMono.variable} ${serifDisplay.variable}`}>
       <body>
         <LocaleProvider locale={locale}>
         {user ? (
