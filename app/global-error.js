@@ -19,7 +19,7 @@ export default function GlobalError({ error, reset }) {
 
   return (
     <html lang="sv">
-      <body style={{ margin: 0, background: "#f6f7f4", color: "#101512",
+      <body style={{ margin: 0, background: "#0d1713", color: "#f0f4ed",
                      fontFamily: "ui-sans-serif, system-ui, -apple-system, sans-serif" }}>
         <div style={{ maxWidth: 520, margin: "0 auto", padding: "56px 22px",
                       display: "flex", flexDirection: "column", gap: 14 }}>
@@ -38,7 +38,7 @@ export default function GlobalError({ error, reset }) {
           )}
           <button onClick={reset}
             style={{ alignSelf: "flex-start", marginTop: 8, border: 0, cursor: "pointer",
-                     background: "#14392c", color: "#f4f7f2", borderRadius: 8,
+                     background: "#cfe36a", color: "#10231b", borderRadius: 8,
                      padding: "11px 17px", fontSize: 14, fontWeight: 600 }}>
             Ladda om
           </button>
