@@ -58,7 +58,7 @@ export default function LoginPage() {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
           <span className="brand-dot" style={{ width: 32, height: 32, fontSize: 16, borderRadius: 9 }}>N</span>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 18 }}>Nordbok Studio</div>
+            <div style={{ fontWeight: 700, fontSize: 18 }}>Nordbok</div>
             <div className="muted" style={{ fontSize: 12 }}>Daglig bokföring för enskild firma</div>
           </div>
         </div>

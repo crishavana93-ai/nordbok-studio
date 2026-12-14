@@ -57,7 +57,7 @@ export default function Sidebar({ email }) {
     <aside className="sidebar">
       <Link href="/hem" className="brand">
         <span className="brand-dot">N</span>
-        <span>Nordbok Studio</span>
+        <span>Nordbok</span>
       </Link>
 
       {PRIMARY.slice(0, 3).map((l) => <Item key={l.href} l={l} />)}

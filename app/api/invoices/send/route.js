@@ -117,7 +117,7 @@ export async function POST(req) {
     /* ── Everything that can fail must fail BEFORE a number is spent ───────── */
     const resend = new Resend(process.env.RESEND_API_KEY);
     const seller = sellerIdentity({ settings, venture, lang: invoice.language === "en" ? "en" : "sv" });
-    const fromName = seller.headerName || settings?.business_name || "Nordbok Studio";
+    const fromName = seller.headerName || settings?.business_name || "Nordbok";
     const configured = seller.fromEmail || process.env.RESEND_FROM_EMAIL || null;
     if (!configured) {
       return NextResponse.json({

@@ -2,7 +2,7 @@
 
 import { getLocale } from "@/lib/locale-server";
 
-export const metadata = { title: "Villkor · Nordbok Studio" };
+export const metadata = { title: "Villkor · Nordbok" };
 
 export default async function TermsPage() {
   const locale = await getLocale();
@@ -13,13 +13,13 @@ export default async function TermsPage() {
       <div className="mt-4 flex flex-col gap-3 text-[14.5px] leading-relaxed text-ink-2">
         {sv ? (
           <>
-            <p>Nordbok Studio är ett privat verktyg för ägarens egen bokföring. Det erbjuds inte till andra användare och utgör ingen tjänst mot allmänheten.</p>
+            <p>Nordbok är ett privat verktyg för ägarens egen bokföring. Det erbjuds inte till andra användare och utgör ingen tjänst mot allmänheten.</p>
             <p>Appen ger inte skatterådgivning. Siffror och underlag kontrolleras av ägaren innan något lämnas till Skatteverket.</p>
             <p>Bankdata hämtas med ägarens eget godkännande via Enable Banking och hanteras enligt integritetspolicyn på /privacy.</p>
           </>
         ) : (
           <>
-            <p>Nordbok Studio is a private tool for the owner's own accounting. It is not offered to other users and is not a service to the public.</p>
+            <p>Nordbok is a private tool for the owner's own accounting. It is not offered to other users and is not a service to the public.</p>
             <p>The app does not provide tax advice. Figures are checked by the owner before anything is filed with Skatteverket.</p>
             <p>Bank data is fetched with the owner's own consent via Enable Banking and handled per the privacy policy at /privacy.</p>
           </>

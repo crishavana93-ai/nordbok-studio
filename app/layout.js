@@ -40,10 +40,10 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: { default: "Nordbok Studio", template: "%s | Nordbok Studio" },
+  title: { default: "Nordbok", template: "%s | Nordbok" },
   description: "Daily-use Swedish accounting — invoices (F-skatt, ROT/RUT, OSS), receipts (AI OCR), körjournal, deductions.",
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Nordbok Studio" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Nordbok" },
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
 };
 

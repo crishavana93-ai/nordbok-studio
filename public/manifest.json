@@ -1,6 +1,6 @@
 {
   "id": "/?source=pwa",
-  "name": "Nordbok Studio",
+  "name": "Nordbok",
   "short_name": "Nordbok",
   "description": "Daglig bokföring för enskild firma — fakturor, kvitton, körjournal, deadlines.",
   "start_url": "/hem?source=pwa",
