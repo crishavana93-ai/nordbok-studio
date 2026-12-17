@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { serviceClient } from "@/lib/supabase-server";
+import { harledBehandling } from "@/lib/momsbehandling";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,7 +28,10 @@ async function ocr(bytes, mime) {
     ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } }
     : { type: "image", source: { type: "base64", media_type: mime, data: b64 } };
   const prompt = `Du är en bokföringsassistent för svensk enskild firma. Extrahera från detta kvitto och svara ENDAST med strikt JSON:
-{"vendor":"<leverantör>","receipt_date":"YYYY-MM-DD","total":<tal>,"vat_amount":<tal|null>,"vat_rate":<25|12|6|0|null>,"currency":"<ISO>","category":"<svensk kategori>","description":"<kort sammanfattning>","confidence":<0.0-1.0>}
+{"vendor":"<leverantör>","receipt_date":"YYYY-MM-DD","total":<tal>,"vat_amount":<tal|null>,"vat_rate":<25|12|6|0|null>,"currency":"<ISO>","category":"<svensk kategori>","description":"<kort sammanfattning>","seller_vat_number":"<säljarens momsnummer exakt som det står, annars null>","seller_country":"<ISO-2 ur säljarens adress>","reverse_charge_note":<true|false>,"kind":"<tjanst|vara>","confidence":<0.0-1.0>}
+Momsnumret ska skrivas av tecken för tecken med sitt landsprefix — ett irländskt bolag kan fakturera under svenskt nummer, och prefixet är det som avgör. Hitta aldrig på ett nummer som inte står där; skriv null.
+reverse_charge_note är true bara om underlaget uttryckligen nämner omvänd betalningsskyldighet, reverse charge eller artikel 196.
+kind är "vara" för fysiska varor som skickas, annars "tjanst".
 Okänt fält = null. Ingen text utanför JSON.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -78,13 +82,54 @@ export async function POST(req) {
       try { sug = await ocr(bytes, a.ContentType); }
       catch (e) { console.error("[inbox] tolkning misslyckades:", e.message); }
 
+      /* Momsbehandlingen härleds av lib/momsbehandling.js, aldrig av tolkningen
+         själv: modellen läser vad som står, regeln avgör vad det betyder. Blir
+         behandlingen null stannar fältet tomt och skälet skrivs ut — en tom ruta
+         med en förklaring är ärlig, en gissning är det inte. */
+      const beh = harledBehandling({
+        saljarMomsnummer: sug?.seller_vat_number,
+        land: sug?.seller_country,
+        momsbelopp: sug?.vat_amount,
+        momssats: sug?.vat_rate,
+        slag: sug?.kind,
+        omvandNotis: sug?.reverse_charge_note === true,
+      });
+
+      /* Omvänd betalningsskyldighet betyder att leverantören inte debiterat moms.
+         granskaKvitto vägrar raden om båda påstås samtidigt, så nollan skrivs
+         explicit i stället för att lämnas tom. */
+      const omvand = beh.behandling === "rc_eu" || beh.behandling === "rc_non_eu";
+      const momsbelopp = omvand ? 0 : (sug?.vat_amount ?? null);
+
+      /* Samma köp kan komma in två gånger som två olika filer — Anthropic skickar
+         både faktura och kvitto för en och samma dragning, och hashen skiljer dem
+         åt. Raden får ändå skrivas (två likadana köp samma dag förekommer), men
+         den flaggas, så att dubbletten upptäcks i kön och inte i böckerna. */
+      let dubblettNot = null;
+      if (sug?.total != null && sug?.receipt_date) {
+        const { data: lika } = await sb.from("studio_receipts")
+          .select("file_name")
+          .eq("user_id", userId).eq("receipt_date", sug.receipt_date)
+          .eq("total", sug.total).eq("vendor", sug.vendor || "")
+          .limit(1);
+        if (lika?.length) {
+          dubblettNot = `Samma belopp och datum finns redan på ${lika[0].file_name || "ett annat underlag"} — kontrollera om det är samma köp.`;
+        }
+      }
+
+      const momsnot = [beh.skal ? `Momsbehandling: ${beh.skal}.` : null, beh.varning, dubblettNot]
+        .filter(Boolean).join(" ");
+
       const { error: insErr } = await sb.from("studio_receipts").insert({
         user_id: userId, status: "review", source: "email-inbox",
         vendor: sug?.vendor || fromName || from,
         receipt_date: sug?.receipt_date || null,
-        total: sug?.total ?? null, vat_amount: sug?.vat_amount ?? null, vat_rate: sug?.vat_rate ?? null,
+        total: sug?.total ?? null, vat_amount: momsbelopp, vat_rate: sug?.vat_rate ?? null,
         currency: sug?.currency || null, category: sug?.category || null,
-        description: [sug?.description, `Via e-post från ${from}${subject ? " · " + subject : ""}`].filter(Boolean).join(" — "),
+        vat_treatment: beh.behandling,
+        is_deductible: beh.behandling !== "oss_non_ded",
+        description: [sug?.description, `Via e-post från ${from}${subject ? " · " + subject : ""}`, momsnot]
+          .filter(Boolean).join(" — "),
         storage_path: path, ocr_confidence: sug?.confidence ?? null,
         file_hash: hash, file_mime: a.ContentType, file_size: bytes.length, file_name: safe,
         uploaded_at: new Date().toISOString(),
