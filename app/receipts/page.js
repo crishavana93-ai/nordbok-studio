@@ -111,6 +111,7 @@ export default function ReceiptsPage() {
     const { data, error } = await sb
       .from("studio_receipts")
       .select("*")
+      .is("duplicate_of", null)
       .eq("user_id", ownerId)
       .order("receipt_date", { ascending: false })
       .limit(200);
