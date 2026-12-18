@@ -181,11 +181,16 @@ if (s.oregistrerade.length) {
   const flera = s.oregistrerade.length !== 1;
   console.log(`\n  ? ${s.oregistrerade.length} period${flera ? "er" : ""} har passerat sin deadline utan att någon`);
   console.log(`    inlämning är registrerad här. Vad som lämnats hos Skatteverket vet bara du.`);
-  console.log(`    Har ${flera ? "de" : "den"} inte lämnats är avgiften ${FORSENINGSAVGIFT} kr per deklaration`);
-  console.log(`    ${flera ? `(sammanlagt ${avgift} kr), ` : ""}även om deklarationen visar noll eller ett`);
-  console.log(`    belopp att få tillbaka — ${FORSENINGSAVGIFT_LAGRUM}.`);
+  const summa = flera ? ` (sammanlagt ${avgift} kr)` : "";
+  console.log(`    Har ${flera ? "de" : "den"} inte lämnats är avgiften ${FORSENINGSAVGIFT} kr per deklaration${summa},`);
+  console.log(`    även om deklarationen visar noll eller ett belopp att få tillbaka.`);
+  console.log(`    ${FORSENINGSAVGIFT_LAGRUM}.`);
   console.log(`\n    Är de redan lämnade, registrera det:`);
-  for (const p of s.oregistrerade) console.log(`      npm run momsstatus -- --lamnad ${p.key} --belopp <kr>`);
+  console.log(`    (belopp: + att betala, - att få tillbaka; datum = dagen du lämnade den)`);
+  for (const p of s.oregistrerade) {
+    console.log(`      npm run momsstatus -- --user ${settings.user_id} --lamnad ${p.key} --belopp -0 --datum 2026-01-01`);
+  }
+  console.log(`    Byt ut beloppet och datumet mot de riktiga. En rad i taget.`);
 } else if (s.nasta && s.nasta.status !== "pågående") {
   console.log(`\n  Nästa: ${s.nasta.key}, senast ${s.nasta.deadline} (${s.nasta.dagar_till_deadline} dagar kvar).`);
 } else if (s.nasta) {
