@@ -13,7 +13,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase-server";
 import { getActiveOwnerId } from "@/lib/access";
-import { momsStatus } from "@/lib/moms-status";
+import { momsStatus, FORSENINGSAVGIFT, FORSENINGSAVGIFT_LAGRUM } from "@/lib/moms-status";
 
 export default async function MomsBanner() {
   let s, settings;
@@ -59,22 +59,22 @@ export default async function MomsBanner() {
     );
   }
 
-  if (s.forsenade.length) {
-    const avgift = s.forsenade.reduce((a, p) => a + p.forseningsavgift, 0);
-    const flera = s.forsenade.length !== 1;
+  if (s.oregistrerade.length) {
+    const avgift = s.oregistrerade.reduce((a, p) => a + p.avgift_om_oredovisad, 0);
+    const flera = s.oregistrerade.length !== 1;
     return (
       <Remsa ton="varning">
         <strong>
-          {s.forsenade.length} momsdeklaration{flera ? "er" : ""} är försenad{flera ? "e" : ""}
-          {" — "}{s.forsenade.map((p) => p.key).join(", ")}.
+          Ingen inlämning registrerad för {flera ? "perioderna" : "perioden"}{" "}
+          {s.oregistrerade.map((p) => p.key).join(", ")}, där deadlinen har passerat.
         </strong>{" "}
-        Förseningsavgiften är 625 kr per utebliven deklaration och tas ut även om
-        deklarationen visar noll eller ett belopp att få tillbaka
-        {flera ? `, sammanlagt ${avgift} kr` : ""}.
-        <Knapp href={`/moms?period=${s.forsenade[0].key}`}>Se perioden</Knapp>
-        <span style={{ flexBasis: "100%", fontSize: 12, color: "var(--ink-3)" }}>
-          Meddelandet försvinner när deklarationen är lämnad och registrerad.
-        </span>
+        Appen vet bara vad som är registrerat här, inte vad som lämnats hos
+        Skatteverket. Har {flera ? "de" : "den"} inte lämnats är avgiften{" "}
+        {FORSENINGSAVGIFT} kr per deklaration{flera ? `, sammanlagt ${avgift} kr` : ""} —
+        den tas ut även när deklarationen visar noll eller ett belopp att få tillbaka
+        ({FORSENINGSAVGIFT_LAGRUM}). Kontrollera hos Skatteverket.
+        <Knapp href={`/moms?period=${s.oregistrerade[0].key}`}>Se perioden</Knapp>
+        <Knapp href="/moms">Jag har lämnat den — registrera det</Knapp>
       </Remsa>
     );
   }

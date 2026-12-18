@@ -272,16 +272,24 @@ chk("Q2 slutar 30 juni", kvartal(2026, 2).end, "2026-06-30");
 console.log("\n── momsdeklaration: status ──");
 const MS = momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-24", periodTyp: "kvartal", lamnade: [] });
 chk("första perioden är Q2 2026", MS.perioder[0].key, "2026-Q2");
-chk("Q2 är försenad", MS.perioder[0].status, "försenad");
+chk("Q2 saknar registrerad inlämning", MS.perioder[0].status, "oregistrerad");
 chk("sju dagar sen", MS.perioder[0].dagar_forsenad, 7);
-chk("förseningsavgift 625 kr", MS.perioder[0].forseningsavgift, 625);
+chk("avgift om oredovisad: 625 kr", MS.perioder[0].avgift_om_oredovisad, 625);
 chk("Q3 pågår fortfarande", MS.perioder[1].status, "pågående");
-chk("en försenad period", MS.forsenade.length, 1);
-chk("lämnad period är inte försenad",
+chk("en oregistrerad period", MS.oregistrerade.length, 1);
+chk("registrerad inlämning gör perioden tyst",
     momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-24", periodTyp: "kvartal",
-                 lamnade: [{ period_key: "2026-Q2", lamnad_at: "2026-08-14T10:00:00Z" }] }).forsenade.length, 0);
-chk("på deadlinedagen är man i tid", momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-17", periodTyp: "kvartal" }).forsenade.length, 0);
-chk("dagen efter är man sen", momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-18", periodTyp: "kvartal" }).forsenade.length, 1);
+                 lamnade: [{ period_key: "2026-Q2", lamnad_at: "2026-08-14T10:00:00Z" }] }).oregistrerade.length, 0);
+/* Det fel som gjorde om hela statusen 18 dec: en lämnad period får aldrig bära
+   en avgift, och en oregistrerad period får aldrig PÅSTÅ att något är försenat. */
+chk("lämnad period bär ingen avgift",
+    momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-24", periodTyp: "kvartal",
+                 lamnade: [{ period_key: "2026-Q2", lamnad_at: "2026-08-14T10:00:00Z", belopp: 214 }] })
+      .perioder[0].avgift_om_oredovisad, 0);
+chk("ingen status heter längre försenad",
+    MS.perioder.filter((p) => p.status === "försenad").length, 0);
+chk("på deadlinedagen är man i tid", momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-17", periodTyp: "kvartal" }).oregistrerade.length, 0);
+chk("dagen efter deadline är perioden oregistrerad", momsStatus({ registreradFrom: "2026-04-29", idag: "2026-08-18", periodTyp: "kvartal" }).oregistrerade.length, 1);
 chk("utan registreringsdatum: ingen gissning", momsStatus({ registreradFrom: null, idag: "2026-08-24", periodTyp: "kvartal" }).saknarRegistreringsdatum, true);
 chk("avregistrering avslutar serien",
     momsStatus({ registreradFrom: "2026-01-01", avregistreradFrom: "2026-04-01", idag: "2026-12-01", periodTyp: "kvartal" }).perioder.length, 2);
@@ -303,9 +311,9 @@ chk("nästa efter december", nastaPeriod(manad(2026, 12)).key, "2027-01");
 chk("nästa efter Q4", nastaPeriod(kvartal(2026, 4)).key, "2027-Q1");
 
 const BAS = { registreradFrom: "2026-04-29", idag: "2026-08-24", lamnade: [] };
-chk("kvartal: en försenad", momsStatus({ ...BAS, periodTyp: "kvartal" }).forsenade.length, 1);
-chk("helår: ingen försenad", momsStatus({ ...BAS, periodTyp: "helar" }).forsenade.length, 0);
-chk("månad: tre försenade", momsStatus({ ...BAS, periodTyp: "manad" }).forsenade.map((p) => p.key), ["2026-04", "2026-05", "2026-06"]);
+chk("kvartal: en oregistrerad", momsStatus({ ...BAS, periodTyp: "kvartal" }).oregistrerade.length, 1);
+chk("helår: ingen oregistrerad", momsStatus({ ...BAS, periodTyp: "helar" }).oregistrerade.length, 0);
+chk("månad: tre oregistrerade", momsStatus({ ...BAS, periodTyp: "manad" }).oregistrerade.map((p) => p.key), ["2026-04", "2026-05", "2026-06"]);
 chk("utan periodtyp: ingen varning", momsStatus({ ...BAS }).saknarPeriodTyp, true);
 chk("utan periodtyp: noll perioder", momsStatus({ ...BAS }).perioder.length, 0);
 chk("okänd periodtyp fångas", momsStatus({ ...BAS, periodTyp: "vecka" }).okandPeriodTyp, "vecka");

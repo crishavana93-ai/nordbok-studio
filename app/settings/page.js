@@ -295,12 +295,12 @@ export default function SettingsPage() {
           <div className="sm:col-span-2 rounded-[var(--radius-ctl)] border border-border bg-raised px-3 py-2.5 text-[13px] leading-relaxed text-ink-2">
             {!momsInfo
               ? "Fyll i registreringsdatum och redovisningsperiod, så visas nästa deklarationsdatum här."
-              : momsInfo.forsenade.length
+              : momsInfo.oregistrerade.length
               ? (<span>
                   <strong className="text-ink">
-                    {momsInfo.forsenade.length} förfallen deklaration
-                    {momsInfo.forsenade.length === 1 ? "" : "er"}:{" "}
-                    {momsInfo.forsenade.map((p) => p.key).join(", ")}
+                    {momsInfo.oregistrerade.length} period
+                    {momsInfo.oregistrerade.length === 1 ? "" : "er"} utan registrerad inlämning:{" "}
+                    {momsInfo.oregistrerade.map((p) => p.key).join(", ")}
                   </strong>{" "}
                   — förseningsavgiften är 625 kr per utebliven deklaration.
                 </span>)

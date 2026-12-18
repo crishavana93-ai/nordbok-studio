@@ -14,14 +14,15 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { readFile } from "node:fs/promises";
-import { momsStatus, deadlineFor, kvartal, manad, helar } from "../lib/moms-status.js";
+import { momsStatus, deadlineFor, kvartal, manad, helar,
+         FORSENINGSAVGIFT, FORSENINGSAVGIFT_LAGRUM } from "../lib/moms-status.js";
 
 const kr = (n) =>
   (n == null ? "—" :
     Math.abs(Number(n)).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ")
     + " kr" + (Number(n) < 0 ? " tillbaka" : ""));
 
-const MARK = { "lämnad": "✓", "försenad": "✗", "brådskande": "!", "öppen": "·", "pågående": "…" };
+const MARK = { "lämnad": "✓", "oregistrerad": "?", "brådskande": "!", "öppen": "·", "pågående": "…" };
 const NAMN = { manad: "månadsvis", kvartal: "kvartalsvis", helar: "helår" };
 
 const args = process.argv.slice(2);
@@ -150,7 +151,7 @@ console.log();
 
 for (const p of s.perioder) {
   const svans =
-    p.status === "försenad" ? `${p.dagar_forsenad} dagar sen · förseningsavgift ${p.forseningsavgift} kr`
+    p.status === "oregistrerad" ? `deadline passerad för ${p.dagar_forsenad} dagar sedan · ingen inlämning registrerad`
     : p.status === "brådskande" ? `${p.dagar_till_deadline} dagar kvar`
     : p.status === "lämnad" ? `${String(p.lamnad_at).slice(0, 10)}${p.belopp != null ? " · " + kr(p.belopp) : ""}`
     : "";
@@ -159,24 +160,25 @@ for (const p of s.perioder) {
     p.key.padEnd(9) +
     `${p.start} – ${p.end}`.padEnd(26) +
     `senast ${p.deadline}`.padEnd(19) +
-    p.status.padEnd(12) +
+    p.status.padEnd(14) +
     svans
   );
 }
 
-if (s.forsenade.length) {
-  const avgift = s.forsenade.reduce((a, p) => a + p.forseningsavgift, 0);
-  const flera = s.forsenade.length !== 1;
-  console.log(`\n  ✗ ${s.forsenade.length} deklaration${flera ? "er" : ""} är försenad${flera ? "e" : ""}.`);
-  console.log(`    Förseningsavgiften är 625 kr per utebliven deklaration och tas ut även`);
-  console.log(`    om deklarationen visar noll eller ett belopp att få tillbaka.`);
-  console.log(`    Sammanlagt ${avgift} kr om ingen av dem lämnas.`);
-  console.log(`\n    Lämna dem på skatteverket.se, och kör sedan:`);
-  for (const p of s.forsenade) console.log(`      npm run momsstatus -- --lamnad ${p.key}`);
+if (s.oregistrerade.length) {
+  const avgift = s.oregistrerade.reduce((a, p) => a + p.avgift_om_oredovisad, 0);
+  const flera = s.oregistrerade.length !== 1;
+  console.log(`\n  ? ${s.oregistrerade.length} period${flera ? "er" : ""} har passerat sin deadline utan att någon`);
+  console.log(`    inlämning är registrerad här. Vad som lämnats hos Skatteverket vet bara du.`);
+  console.log(`    Har ${flera ? "de" : "den"} inte lämnats är avgiften ${FORSENINGSAVGIFT} kr per deklaration`);
+  console.log(`    ${flera ? `(sammanlagt ${avgift} kr), ` : ""}även om deklarationen visar noll eller ett`);
+  console.log(`    belopp att få tillbaka — ${FORSENINGSAVGIFT_LAGRUM}.`);
+  console.log(`\n    Är de redan lämnade, registrera det:`);
+  for (const p of s.oregistrerade) console.log(`      npm run momsstatus -- --lamnad ${p.key} --belopp <kr>`);
 } else if (s.nasta && s.nasta.status !== "pågående") {
   console.log(`\n  Nästa: ${s.nasta.key}, senast ${s.nasta.deadline} (${s.nasta.dagar_till_deadline} dagar kvar).`);
 } else if (s.nasta) {
-  console.log(`\n  ✓ Ingenting förfallet. ${s.nasta.key} pågår, ska lämnas senast ${s.nasta.deadline}.`);
+  console.log(`\n  ✓ Inga oregistrerade perioder. ${s.nasta.key} pågår, ska lämnas senast ${s.nasta.deadline}.`);
 } else {
   console.log(`\n  ✓ Ingenting förfallet.`);
 }
