@@ -3,7 +3,7 @@
    momsstatus.mjs — vilka momsperioder som är lämnade och vilka som inte är det
 
      npm run momsstatus
-     npm run momsstatus -- --lamnad 2026-Q2 --belopp -430,50
+     npm run momsstatus -- --lamnad 2026-Q2 --belopp -430,50 --datum 2026-08-14
      npm run momsstatus -- --angra 2026-Q2
 
    Skriver ingenting utan --lamnad eller --angra.
@@ -30,6 +30,12 @@ const flagga = (n) => { const i = args.indexOf(n); return i > -1 ? args[i + 1] :
 const LAMNAD = flagga("--lamnad");
 const ANGRA = flagga("--angra");
 const BELOPP = flagga("--belopp");
+/* lamnad_at defaultar till now(). Utan det här skulle en deklaration som
+   lämnades 21 augusti registreras som lämnad den dag någon råkade köra
+   skriptet — och migration 015 kallar själv en inlämning "en händelse med ett
+   datum". Fel datum är en liten lögn av precis det slag kvällens arbete tog
+   bort. --datum YYYY-MM-DD sätter det riktiga. */
+const DATUM = flagga("--datum");
 
 /** "2026-Q2" | "2026-04" | "2026" → periodobjekt, eller null. */
 function tolkaPeriod(key) {
@@ -87,6 +93,10 @@ if (ANGRA) {
 if (LAMNAD) {
   const p = tolkaPeriod(LAMNAD);
   if (!p) { console.error(`\n✗ Ange perioden som 2026-Q2, 2026-04 eller 2026.\n`); process.exit(1); }
+  if (DATUM != null && !/^\d{4}-\d{2}-\d{2}$/.test(DATUM)) {
+    console.error(`\n✗ Ange datumet som YYYY-MM-DD, till exempel --datum 2026-08-21.\n`);
+    process.exit(1);
+  }
   const { error } = await sb.from("studio_moms_perioder").insert({
     user_id: settings.user_id,
     period_key: p.key,
@@ -94,6 +104,7 @@ if (LAMNAD) {
     period_end: p.end,
     deadline: deadlineFor(p, opts),
     belopp: BELOPP == null ? null : Number(String(BELOPP).replace(",", ".")),
+    ...(DATUM ? { lamnad_at: `${DATUM}T12:00:00Z` } : {}),
   }).select("period_key").maybeSingle();
   if (error) {
     console.error(`\n✗ ${error.message}`);
@@ -103,7 +114,7 @@ if (LAMNAD) {
     console.error();
     process.exit(1);
   }
-  console.log(`\n✓ ${p.key} markerad som lämnad${BELOPP != null ? ` · ${kr(Number(String(BELOPP).replace(",", ".")))}` : ""}.\n`);
+  console.log(`\n✓ ${p.key} markerad som lämnad${DATUM ? ` ${DATUM}` : ""}${BELOPP != null ? ` · ${kr(Number(String(BELOPP).replace(",", ".")))}` : ""}.\n`);
 }
 
 /* ── Läsa och visa ───────────────────────────────────────────────────────── */
