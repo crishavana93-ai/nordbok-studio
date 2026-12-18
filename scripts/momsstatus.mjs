@@ -49,8 +49,26 @@ const sb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_
   auth: { persistSession: false },
 });
 
-const { data: settings, error: e1 } = await sb.from("studio_settings").select("*").limit(1).maybeSingle();
+/* Vems bok. Tidigare stod här .limit(1).maybeSingle() utan user-filter. Databasen
+   har inställningar för tre användare — två kvar från uppstarten i april — så
+   skriptet läste en godtycklig rad. Den som kom först saknade vat_period_type,
+   och svaret blev "redovisningsperioden är okänd" trots att din står på kvartal.
+   Värre: --lamnad och --angra scopar på settings.user_id, så en markering hade
+   hamnat på FEL användares moms. Samma mönster som scripts/bokfor.mjs: finns
+   flera, gissa inte — fråga. */
+const { data: allaSettings, error: e1 } = await sb.from("studio_settings").select("*");
 if (e1) { console.error(`\n✗ Kunde inte läsa inställningarna: ${e1.message}\n`); process.exit(1); }
+const iu = args.indexOf("--user");
+let settings;
+if (iu > -1) settings = (allaSettings || []).find((s) => s.user_id === args[iu + 1]);
+else if ((allaSettings || []).length === 1) settings = allaSettings[0];
+else {
+  console.error(`\n✗ ${(allaSettings || []).length} användare har inställningar. Ange vem med --user <uuid>:`);
+  for (const s of allaSettings || []) console.error(`    ${s.user_id}  ${s.business_name || "(namnlös)"}`);
+  console.error();
+  process.exit(1);
+}
+if (!settings) { console.error("\n✗ Hittade ingen sådan användare.\n"); process.exit(1); }
 
 const opts = {
   euHandel: !!settings?.vat_eu_trade,
@@ -88,7 +106,8 @@ if (LAMNAD) {
 }
 
 /* ── Läsa och visa ───────────────────────────────────────────────────────── */
-const { data: lamnade, error: e2 } = await sb.from("studio_moms_perioder").select("*").order("period_start");
+const { data: lamnade, error: e2 } = await sb.from("studio_moms_perioder")
+  .select("*").eq("user_id", settings.user_id).order("period_start");
 if (e2) {
   console.error(`\n✗ Kunde inte läsa momsperioderna: ${e2.message}`);
   console.error(`  Har migration 015_moms_perioder.sql körts?\n`);
