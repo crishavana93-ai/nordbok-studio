@@ -12,7 +12,7 @@
     "import-kvitton": "node scripts/importera-kvitton.mjs",
     "fx": "node scripts/backfill-fx.mjs",
     "aterstall": "node scripts/aterstall.mjs",
-    "test": "node tests/skatt.test.mjs && node tests/bokforing.test.mjs",
+    "test": "node tests/skatt.test.mjs && node tests/bokforing.test.mjs && node tests/notis.test.mjs",
     "sie": "node scripts/sie.mjs",
     "kontera": "node scripts/kontera.mjs",
     "momsstatus": "node scripts/momsstatus.mjs",

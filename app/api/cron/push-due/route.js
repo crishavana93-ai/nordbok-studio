@@ -67,6 +67,9 @@ export async function GET(req) {
     const status = momsStatus({
       registreradFrom: settings.vat_registered_from,
       avregistreradFrom: settings.vat_dereg_from,
+      /* momsStatus vill ha YYYY-MM-DD, inte ett Date. Utan den här raden
+         kastar den på första användaren och hela loopen dör tyst i cronen. */
+      idag: new Date().toISOString().slice(0, 10),
       periodTyp: settings.vat_period_type,
       euHandel: !!settings.vat_eu_trade,
       storOmsattning: !!settings.vat_large_turnover,
@@ -79,9 +82,17 @@ export async function GET(req) {
     );
     let okategoriserade = 0;
     if (kommande) {
+      /* Appens egen definition av en rad som inte är hanterad, samma som
+         hem-sidan, briefen och assistenten använder: en utbetalning utan
+         vare sig kvitto eller faktura kopplad. Kolumnen `category` på
+         studio_bank_tx skrivs aldrig av någon kodväg — den är null på
+         samtliga rader, så ett antal räknat på den hade varit en siffra
+         som aldrig kunde sjunka hur mycket arbete som än gjordes. */
       const { count } = await sb.from("studio_bank_tx")
         .select("id", { count: "exact", head: true })
-        .eq("user_id", p.user_id).is("category", null)
+        .eq("user_id", p.user_id)
+        .lt("amount", 0)
+        .is("matched_receipt", null).is("matched_invoice", null)
         .gte("tx_date", kommande.start).lte("tx_date", kommande.end);
       okategoriserade = count || 0;
     }
