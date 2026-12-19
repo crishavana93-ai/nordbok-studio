@@ -73,7 +73,7 @@ export default function Splash({ name }) {
           style={{ width: "min(300px, 62vw)", height: "auto", borderRadius: 16 }}
         />
         <p style={{ margin: 0, textAlign: "center", fontSize: 14.5, lineHeight: 1.5, color: "var(--ink-2)" }}>
-          {name ? <>Välkommen tillbaka, {name}.</> : <>Välkommen till Nordbök Studio.</>}
+          {name ? <>Välkommen tillbaka, {name}.</> : <>Välkommen till Nordbok.</>}
         </p>
       </div>
       <button

@@ -168,7 +168,7 @@ export default function Welcome() {
 
       <div className="pt-2">
         <span className="micro-label">Kom igång</span>
-        <h1 className="mt-1.5 text-[24px] font-medium tracking-[-0.02em]">Välkommen till Nordbök</h1>
+        <h1 className="mt-1.5 text-[24px] font-medium tracking-[-0.02em]">Välkommen till Nordbok</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
           Tre korta steg. Det du fyller i här hamnar på varje faktura du skickar, så
           det är värt en minut — men allt går att ändra sedan.

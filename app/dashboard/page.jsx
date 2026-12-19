@@ -12,7 +12,7 @@ import { getDashboard, VENTURES } from "@/lib/dashboard-data";
 
 export const dynamic = "force-dynamic"; // auth + live figures, never statically cached
 
-export const metadata = { title: "Översikt · Nordbök Studio" };
+export const metadata = { title: "Översikt · Nordbok" };
 
 export default async function DashboardPage() {
   const data = await getDashboard();

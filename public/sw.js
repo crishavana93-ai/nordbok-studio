@@ -1,4 +1,4 @@
-/* public/sw.js — Nordbök Studio service worker.
+/* public/sw.js — Nordbok service worker.
  *
  * WHY THIS WAS REWRITTEN 2026-08-22
  *
@@ -27,7 +27,7 @@
  * caches on activate.
  */
 
-const VERSION = "2026-08-24p";
+const VERSION = "2026-12-19a";
 const CACHE = `nordbok-${VERSION}`;
 const OFFLINE_FALLBACK = "/dashboard";
 
@@ -130,7 +130,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch {}
-  const title = data.title || "Nordbök Studio";
+  const title = data.title || "Nordbok";
   const body = data.body || "";
   const url = data.url || "/dashboard";
   e.waitUntil(

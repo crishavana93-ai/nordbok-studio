@@ -24,7 +24,7 @@ export default function GlobalError({ error, reset }) {
         <div style={{ maxWidth: 520, margin: "0 auto", padding: "56px 22px",
                       display: "flex", flexDirection: "column", gap: 14 }}>
           <span style={{ fontSize: 11, letterSpacing: ".12em", textTransform: "uppercase",
-                         color: "rgba(16,21,18,.43)" }}>Nordbök Studio</span>
+                         color: "rgba(16,21,18,.43)" }}>Nordbok</span>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-.02em" }}>
             Appen kunde inte starta
           </h1>
