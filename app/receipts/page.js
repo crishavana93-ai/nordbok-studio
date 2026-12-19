@@ -15,6 +15,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAgarData } from "@/lib/data";
+import { useT } from "@/lib/i18n";
 import { browserClient } from "@/lib/supabase";
 import ReceiptCapture from "@/components/receipts/ReceiptCapture";
 import KvittoRattelse from "@/components/receipts/KvittoRattelse";
@@ -65,6 +66,7 @@ function Chip({ tone = "muted", children }) {
 
 export default function ReceiptsPage() {
   const sb = useMemo(() => browserClient(), []);
+  const { t } = useT();
 
   /* Sedan 1 juli 2024 ÄR kvittobilden verifikationen. Filen laddades upp till
      Storage och visades sedan aldrig igen — det gick alltså inte att titta på
@@ -128,13 +130,13 @@ export default function ReceiptsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
-      <h1 className="sr-only">Kvitton</h1>
+      <h1 className="sr-only">{t("receipts.title")}</h1>
 
       {/* Hero — what these receipts are worth, and the one action */}
       <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <span className="micro-label">Kostnader {year}</span>
+            <span className="micro-label">{t("receipts.costsYear", { year })}</span>
             <div className="mt-1.5 flex flex-wrap items-baseline">
               <span className="hero-figure" lang="sv-SE" aria-label={spent.spoken}>
                 {spent.text.replace(/\s*kr$/, "")}
@@ -142,14 +144,14 @@ export default function ReceiptsPage() {
               <span className="hero-unit">kr</span>
             </div>
             <p className="mt-2 text-[14.5px] text-ink-2">
-              {num(list.length)} kvitton sparade · bilden är verifikationen
+              {t("receipts.saved", { n: num(list.length) })}
             </p>
           </div>
           <button
             onClick={() => setOpen((o) => !o)}
             className="shrink-0 rounded-[var(--radius-ctl)] bg-brand px-4 py-2.5 text-[14px] font-semibold text-brand-ink"
           >
-            {open ? "Avbryt" : "Nytt kvitto"}
+            {open ? t("common.cancel") : t("receipts.add")}
           </button>
         </div>
       </section>
@@ -164,13 +166,14 @@ export default function ReceiptsPage() {
       {needsFx.length > 0 && (
         <section className="rounded-[var(--radius-card)] border border-crit/35 bg-crit-bg p-4">
           <div className="mb-2 flex items-center gap-2">
-            <span className="rounded font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-crit">Åtgärda</span>
-            <h2 className="text-[13.5px] font-medium text-crit">Saknar SEK-kurs</h2>
+            <span className="rounded font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-crit">{t("receipts.fixLabel")}</span>
+            <h2 className="text-[13.5px] font-medium text-crit">{t("receipts.fxTitle")}</h2>
           </div>
           <p className="text-[13px] leading-relaxed text-ink-2">
-            {num(needsFx.length)} {needsFx.length === 1 ? "kvitto" : "kvitton"} i utländsk valuta är
-            inte omräknade. De räknas inte med i momsdeklarationen förrän de är det, så perioden
-            blir för låg.
+            {t("receipts.fxBody", {
+              n: num(needsFx.length),
+              noun: t(needsFx.length === 1 ? "receipts.noun.one" : "receipts.noun.many"),
+            })}
           </p>
           <p className="mt-2 font-mono text-[11.5px] text-ink-3">node scripts/backfill-fx.mjs --write</p>
         </section>
@@ -179,12 +182,14 @@ export default function ReceiptsPage() {
       {untreated.length > 0 && (
         <section className="rounded-[var(--radius-card)] border border-warn/35 bg-warn-bg p-4">
           <div className="mb-2 flex items-center gap-2">
-            <span className="rounded font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-warn">Granska</span>
-            <h2 className="text-[13.5px] font-medium text-warn">Momsbehandling saknas</h2>
+            <span className="rounded font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-warn">{t("receipts.reviewLabel")}</span>
+            <h2 className="text-[13.5px] font-medium text-warn">{t("receipts.untreatedTitle")}</h2>
           </div>
           <p className="text-[13px] leading-relaxed text-ink-2">
-            {num(untreated.length)} {untreated.length === 1 ? "kvitto" : "kvitton"} saknar
-            behandling. Utan den vet vi inte om momsen får dras av i ruta 48.
+            {t("receipts.untreatedBody", {
+              n: num(untreated.length),
+              noun: t(untreated.length === 1 ? "receipts.noun.one" : "receipts.noun.many"),
+            })}
           </p>
         </section>
       )}
@@ -192,7 +197,7 @@ export default function ReceiptsPage() {
       {loadError && (
         <section className="rounded-[var(--radius-card)] border border-crit/35 bg-crit-bg p-4">
           <p className="text-[13px] text-ink-2">
-            <span className="font-medium text-crit">Kunde inte hämta kvittona.</span>{" "}
+            <span className="font-medium text-crit">{t("receipts.loadFailed")}</span>{" "}
             {loadError}
           </p>
         </section>
@@ -209,10 +214,10 @@ export default function ReceiptsPage() {
         <h2 className="mb-3 text-[15.5px] font-medium tracking-[-0.01em]">Kvitton</h2>
 
         {loading ? (
-          <p className="py-10 text-center text-[13.5px] text-ink-3" role="status">Hämtar…</p>
+          <p className="py-10 text-center text-[13.5px] text-ink-3" role="status">{t("common.loading")}</p>
         ) : list.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-[14px] text-ink-2">Inga kvitton än.</p>
+            <p className="text-[14px] text-ink-2">{t("receipts.empty")}</p>
             <p className="mx-auto mt-1.5 max-w-[38ch] text-[13px] leading-relaxed text-ink-3">
               Fotografera det första — vi sparar bilden och en kontrollsumma, så att den
               går att bevisa oförändrad.
@@ -295,7 +300,7 @@ export default function ReceiptsPage() {
                       <dt className="micro-label pt-0.5">Verksamhet</dt>
                       <dd className="text-ink-2">{r.venture || "–"}</dd>
 
-                      <dt className="micro-label pt-0.5">Andel affär</dt>
+                      <dt className="micro-label pt-0.5">{t("receipts.businessShare")}</dt>
                       <dd className="tnum font-mono text-ink-2">{r.business_share == null ? "–" : num(Number(r.business_share) * 100) + " %"}</dd>
 
                       {r.description && (<>
@@ -313,7 +318,7 @@ export default function ReceiptsPage() {
                         <dd className="text-ink-2">{dateProse(r.uploaded_at)}</dd>
                       </>)}
 
-                      <dt className="micro-label pt-0.5">Rätta</dt>
+                      <dt className="micro-label pt-0.5">{t("receipts.correct")}</dt>
                       <dd>
                         <button
                           type="button"
