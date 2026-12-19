@@ -14,11 +14,11 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
+import { useAgarData } from "@/lib/data";
 import { browserClient } from "@/lib/supabase";
 import ReceiptCapture from "@/components/receipts/ReceiptCapture";
 import KvittoRattelse from "@/components/receipts/KvittoRattelse";
 import { money, num, dateISO, dateProse } from "@/lib/format";
-import { readActiveOwnerId } from "@/lib/owner-client";
 
 const TREATMENT = {
   domestic:    { label: "Svensk moms",        tone: "good" },
@@ -88,8 +88,24 @@ export default function ReceiptsPage() {
       setOppnar(null);
     }
   }
-  const [list, setList] = useState([]);
-  const [loading, setLoading] = useState(true);
+  /* Hämtas genom SWR: sidan målas direkt ur cachen när man kommer tillbaka och
+     uppdateras i bakgrunden, i stället för tom skärm vid varje besök. */
+  const { data: list = [], error: swrFel, isLoading: loading, mutate: load } = useAgarData(
+    "kvitton",
+    async (agare) => {
+      const { data, error } = await sb
+        .from("studio_receipts")
+        .select("*")
+        .is("duplicate_of", null)
+        .eq("user_id", agare)
+        .order("receipt_date", { ascending: false })
+        .limit(200);
+      /* Svälj aldrig ett Supabase-fel — det var fällan som kostade en hel
+         session en gång. SWR bär felet vidare till loadError nedan. */
+      if (error) { console.error("[receipts]", error.message); throw new Error(error.message); }
+      return data || [];
+    }
+  );
   const [open, setOpen] = useState(false);
   /* Hem drops a receipt here through sessionStorage (a File cannot ride in a URL).
      Open the capture panel so ReceiptCapture can pick it up. */
@@ -100,31 +116,7 @@ export default function ReceiptsPage() {
   /* Vilket kvitto som rättas just nu. Ett i taget — två öppna formulär mot samma
      tabell är ett sätt att skriva över sin egen ändring utan att märka det. */
   const [rattar, setRattar] = useState(null);
-  const [loadError, setLoadError] = useState(null);
-
-  async function load() {
-    setLoading(true);
-    /* Whose books. Without the filter, an accountant with access to a second set would
-       see both merged into one list and one total — see lib/access.js. */
-    const { data: { user } } = await sb.auth.getUser();
-    const ownerId = readActiveOwnerId(user?.id);
-    const { data, error } = await sb
-      .from("studio_receipts")
-      .select("*")
-      .is("duplicate_of", null)
-      .eq("user_id", ownerId)
-      .order("receipt_date", { ascending: false })
-      .limit(200);
-    // Never swallow a Supabase {data, error} — this is the trap that cost a whole
-    // session once. Log it and show it.
-    if (error) {
-      console.error("[receipts]", error.message);
-      setLoadError(error.message);
-    }
-    setList(data || []);
-    setLoading(false);
-  }
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const loadError = swrFel?.message || null;
 
   const needsFx = list.filter((r) => r.currency !== "SEK" && r.total_sek == null);
   const untreated = list.filter((r) => !r.vat_treatment);

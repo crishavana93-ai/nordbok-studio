@@ -23,6 +23,7 @@ const serifDisplay = Instrument_Serif({
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/nav/BottomNav";
 import { LocaleProvider } from "@/lib/i18n";
+import DataProvider from "@/components/DataProvider";
 import { getLocale } from "@/lib/locale-server";
 import { cookies } from "next/headers";
 import SwReg from "@/components/SwReg";
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }) {
     <html lang={locale} data-theme="dark" className={`${geistSans.variable} ${plexMono.variable} ${serifDisplay.variable}`}>
       <body>
         <LocaleProvider locale={locale}>
+        <DataProvider>
         {user ? (
           <div className="app-shell">
             {/* `contents`, not `block`: the wrapper must not become a grid or
@@ -103,6 +105,7 @@ export default async function RootLayout({ children }) {
         {user && <Splash name={businessName} />}
         <SwReg />
         <InstallPrompt />
+        </DataProvider>
         </LocaleProvider>
       </body>
     </html>

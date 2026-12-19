@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchaTransaktioner } from "@/lib/avstamning";
 import { browserClient } from "@/lib/supabase";
 import { readActiveOwnerId } from "@/lib/owner-client";
+import { useAgarData } from "@/lib/data";
 import { money, num, dateISO } from "@/lib/format";
 import { reportErrorAsync } from "@/lib/report-error";
 import { isForwarder } from "@/lib/frakt";
@@ -32,59 +33,63 @@ export default function BankPage() {
   const { locale } = useT();
   const S = STR[locale] || STR.sv;
   const sb = useMemo(() => browserClient(), []);
-  const [txs, setTxs] = useState(null);
-  const [kvitton, setKvitton] = useState([]);
-  const [fakturor, setFakturor] = useState([]);
+  /* Hämtas av SWR nedan. Tidigare tre useState som fylldes i fyra steg i rad. */
   const [kopplar, setKopplar] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const [errState, setErr] = useState("");
   const [info, setInfo] = useState("");
   const fileRef = useRef(null);
   const pdfRef = useRef(null);
   const [preview, setPreview] = useState(null);   // PDF extraction awaiting confirmation
 
-  const load = useCallback(async () => {
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) return;
-    /* Scoped to the active owner. The query had no user_id at all — fine until 006
-       added revisor access, after which RLS legitimately returns both owners' rows and
-       this ledger interleaved two people's bank accounts with nothing saying so. */
-    const ownerId = readActiveOwnerId(user.id);
-    const { data, error } = await sb
-      .from("studio_bank_tx").select("*")
-      .eq("user_id", ownerId)
-      .order("tx_date", { ascending: false })
-      .limit(LIMIT + 1);
-    if (error) {
-      setErr("Kunde inte hämta transaktionerna.");
-      reportErrorAsync(error, { scope: "ui/bank" });
-      setTxs([]); return;
-    }
-    const { data: bizRow } = await sb.from("studio_settings").select("business_account_uids").eq("user_id", ownerId).maybeSingle();
-    const biz = Array.isArray(bizRow?.business_account_uids) ? bizRow.business_account_uids : [];
-    setTxs(biz.length ? (data || []).filter((t) => !t.account_uid || biz.includes(t.account_uid)) : (data || []));
-
-    /* Underlagen som transaktionerna ska matchas mot. Utan dem har
-       avstämningen ingenting att jämföra med. */
-    const [kv, fk] = await Promise.all([
+  /* Allt sidan behöver i EN omgång parallella frågor, och cachat mellan sidbyten.
+     Förut: getUser (nätanrop) → transaktionerna → inställningarna → underlagen,
+     fyra rundturer i rad innan något syntes. Ingen av dem behövde vänta på den
+     förra. På telefon var det ett par sekunder tom skärm vid varje tryck. */
+  const { data: bankData, error: hamtFel, mutate: load } = useAgarData("bank", async (agare) => {
+    const [tx, biz, kv, fk] = await Promise.all([
+      sb.from("studio_bank_tx").select("*")
+        .eq("user_id", agare)
+        .order("tx_date", { ascending: false })
+        .limit(LIMIT + 1),
+      sb.from("studio_settings").select("business_account_uids")
+        .eq("user_id", agare).maybeSingle(),
       sb.from("studio_receipts")
         .select("id, vendor, receipt_date, total, total_sek, vat_sek, currency, fx_rate, is_business")
-        .eq("user_id", ownerId)
+        .eq("user_id", agare)
         .order("receipt_date", { ascending: false })
         .limit(500),
       sb.from("studio_invoices")
         .select("id, invoice_number, status, paid_at, due_date, total, total_sek, vat_sek, currency, fx_rate, studio_clients(name)")
-        .eq("user_id", ownerId)
+        .eq("user_id", agare)
         .order("issue_date", { ascending: false })
         .limit(500),
     ]);
+    if (tx.error) {
+      reportErrorAsync(tx.error, { scope: "ui/bank" });
+      throw new Error("Kunde inte hämta transaktionerna.");
+    }
     if (kv.error) reportErrorAsync(kv.error, { scope: "ui/bank-kvitton" });
     if (fk.error) reportErrorAsync(fk.error, { scope: "ui/bank-fakturor" });
-    setKvitton(kv.data || []);
-    setFakturor((fk.data || []).map((f) => ({ ...f, client_name: f.studio_clients?.name })));
-  }, [sb]);
 
-  useEffect(() => { load(); }, [load]);
+    /* Scoped to the active owner. The query had no user_id at all — fine until 006
+       added revisor access, after which RLS legitimately returns both owners' rows and
+       this ledger interleaved two people's bank accounts with nothing saying so. */
+    const konton = Array.isArray(biz.data?.business_account_uids) ? biz.data.business_account_uids : [];
+    return {
+      txs: konton.length
+        ? (tx.data || []).filter((t) => !t.account_uid || konton.includes(t.account_uid))
+        : (tx.data || []),
+      kvitton: kv.data || [],
+      fakturor: (fk.data || []).map((f) => ({ ...f, client_name: f.studio_clients?.name })),
+    };
+  });
+
+  /* null = vet inte ännu, [] = inga rader. Sidan skiljer på dem. */
+  const txs = bankData ? bankData.txs : null;
+  const kvitton = bankData?.kvitton ?? [];
+  const fakturor = bankData?.fakturor ?? [];
+  const err = errState || hamtFel?.message || "";
 
   async function importCsv(e) {
     const file = e.target.files?.[0];

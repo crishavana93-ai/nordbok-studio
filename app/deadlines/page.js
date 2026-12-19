@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { browserClient } from "@/lib/supabase";
 import { readActiveOwnerId } from "@/lib/owner-client";
+import { useAgarData } from "@/lib/data";
 import { buildTaxYearDeadlines } from "@/lib/seed-deadlines";
 import { dayStartUTC } from "@/lib/tid.js";
 import { dateISO, daysPhrase, num } from "@/lib/format";
@@ -53,32 +54,28 @@ function daysUntil(dueAt) {
 
 export default function DeadlinesPage() {
   const sb = useMemo(() => browserClient(), []);
-  const [list, setList] = useState(null);
-  const [err, setErr] = useState("");
+  const [errState, setErr] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
 
-  const load = useCallback(async () => {
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) return;
-    const ownerId = readActiveOwnerId(user.id);
+  /* Cachad mellan sidbyten, och ägaren läses lokalt i stället för med ett
+     getUser-nätanrop före varje hämtning. */
+  const { data: list = null, error: hamtFel, mutate: load } = useAgarData("deadlines", async (agare) => {
     const { data, error } = await sb
       .from("studio_tasks").select("*")
-      .eq("user_id", ownerId)
+      .eq("user_id", agare)
       /* "snoozed" belongs here. Excluding it is what made a snoozed deadline
          disappear permanently. */
       .in("status", ["open", "snoozed"])
       .order("due_at");
     if (error) {
-      setErr("Kunde inte hämta deadlines.");
       reportErrorAsync(error, { scope: "ui/deadlines" });
-      setList([]); return;
+      throw new Error("Kunde inte hämta deadlines.");
     }
-    setList(data || []);
-  }, [sb]);
-
-  useEffect(() => { load(); }, [load]);
+    return data || [];
+  });
+  const err = errState || hamtFel?.message || "";
 
   async function withErrors(fn, scope) {
     setErr(""); setBusy(true);
