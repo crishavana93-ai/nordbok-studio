@@ -28,6 +28,7 @@ import { reportErrorAsync } from "@/lib/report-error";
 import DeladAtkomst from "@/components/settings/DeladAtkomst";
 import Verksamheter from "@/components/settings/Verksamheter";
 import Felhistorik from "@/components/settings/Felhistorik";
+import PushKnapp from "@/components/settings/PushKnapp";
 import { momsStatus } from "@/lib/moms-status";
 
 const inputCls =
@@ -348,7 +349,7 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Notiser" cols={1}
-          note="Skickas till din e-post. Push till telefonen är inte igång ännu.">
+          note="Kryssen gäller e-post. Push gäller den enhet du slår på den från — en prenumeration per webbläsare, inte per konto.">
           <div className="flex flex-col divide-y divide-border">
             <Check checked={!!n?.email_digest} onChange={(e) => setNotif({ email_digest: e.target.checked })}>
               Veckosammanfattning — kvitton, fakturor och deadlines
@@ -362,6 +363,7 @@ export default function SettingsPage() {
             <Check checked={!!n?.email_invoice_paid} onChange={(e) => setNotif({ email_invoice_paid: e.target.checked })}>
               När en faktura betalas
             </Check>
+            <PushKnapp aktiv={!!n?.push_enabled} />
           </div>
         </Section>
 
