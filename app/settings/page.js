@@ -29,6 +29,7 @@ import DeladAtkomst from "@/components/settings/DeladAtkomst";
 import Verksamheter from "@/components/settings/Verksamheter";
 import Felhistorik from "@/components/settings/Felhistorik";
 import PushKnapp from "@/components/settings/PushKnapp";
+import { useT } from "@/lib/i18n";
 import { momsStatus } from "@/lib/moms-status";
 
 const inputCls =
@@ -72,6 +73,7 @@ function Check({ checked, onChange, children }) {
 }
 
 export default function SettingsPage() {
+  const { t } = useT();
   const sb = useMemo(() => browserClient(), []);
   const [s, setS] = useState(null);
   const [n, setN] = useState(null);
@@ -156,7 +158,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
       <div>
-        <h1 className="text-[21px] font-medium tracking-[-0.015em]">Inställningar</h1>
+        <h1 className="text-[21px] font-medium tracking-[-0.015em]">{t("set.title")}</h1>
         <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
           Det här hamnar på dina fakturor och styr hur momsen räknas. Ändringar gäller
           framåt — redan skickade fakturor rör sig inte.
@@ -176,118 +178,118 @@ export default function SettingsPage() {
 
       <form onSubmit={save} className="flex flex-col gap-3">
 
-        <Section title="Företagsuppgifter"
-          note="Säljaren på fakturan. Måste vara ett namn som är registrerat hos Bolagsverket — annars ditt eget för- och efternamn.">
-          <Field label="Företagsnamn" required wide>
+        <Section title={t("set.company.title")}
+          note={t("set.company.note")}>
+          <Field label={t("set.company.name")} required wide>
             <input className={inputCls} required autoComplete="organization"
               value={s.business_name || ""} onChange={(e) => set({ business_name: e.target.value })}
               placeholder="t.ex. Turquino Studios" />
           </Field>
 
-          <Field label="Personnummer"
-            hint="Din skatteidentitet som enskild näringsidkare. Står på fakturan så kunden kan betala rätt. 12 siffror.">
+          <Field label={t("set.personnummer")}
+            hint={t("set.personnummer.hint")}>
             <input className={inputCls} inputMode="numeric" autoComplete="off"
               value={s.personnummer || ""} onChange={(e) => set({ personnummer: e.target.value })}
               placeholder="199309199090" />
           </Field>
 
-          <Field label="Organisationsnummer"
-            hint="Frivilligt för enskild firma. Ansök hos Bolagsverket om du hellre vill ha ett separat orgnr än personnummer på fakturorna.">
+          <Field label={t("set.orgnr")}
+            hint={t("set.orgnr.hint")}>
             <input className={inputCls} inputMode="numeric" autoComplete="off"
               value={s.org_nr || ""} onChange={(e) => set({ org_nr: e.target.value })} />
           </Field>
 
-          <Field label="Momsregistreringsnummer"
-            hint="SE + personnummer + 01. Lämna tomt så byggs det när du sparar.">
+          <Field label={t("set.vatnr")}
+            hint={t("set.vatnr.hint")}>
             <input className={inputCls} autoComplete="off"
               value={s.vat_number || ""} onChange={(e) => set({ vat_number: e.target.value })}
               placeholder="fylls i automatiskt" />
           </Field>
 
-          <Field label="Godkänd för F-skatt"
-            hint="Utan F-skatt måste din kund hålla inne 30 % i preliminärskatt. Ansök på skatteverket.se.">
+          <Field label={t("set.fskatt")}
+            hint={t("set.fskatt.hint")}>
             <select className={inputCls} value={s.f_skatt_approved ? "1" : "0"}
               onChange={(e) => set({ f_skatt_approved: e.target.value === "1" })}>
-              <option value="1">Ja — visa på fakturor</option>
+              <option value="1">{t("set.fskatt.yes")}</option>
               <option value="0">Nej</option>
             </select>
           </Field>
 
-          <Field label="Adress" wide>
+          <Field label={t("set.address")} wide>
             <input className={inputCls} autoComplete="street-address"
               value={s.address_street || ""} onChange={(e) => set({ address_street: e.target.value })} />
           </Field>
-          <Field label="Postnummer">
+          <Field label={t("set.postcode")}>
             <input className={inputCls} inputMode="numeric" autoComplete="postal-code"
               value={s.address_zip || ""} onChange={(e) => set({ address_zip: e.target.value })} />
           </Field>
-          <Field label="Ort">
+          <Field label={t("set.city")}>
             <input className={inputCls} autoComplete="address-level2"
               value={s.address_city || ""} onChange={(e) => set({ address_city: e.target.value })} />
           </Field>
         </Section>
 
-        <Section title="Hur du får betalt"
-          note="Minst ett av dessa måste finnas, annars stoppas fakturan innan den skickas.">
-          <Field label="Bankgiro">
+        <Section title={t("set.pay.title")}
+          note={t("set.pay.note")}>
+          <Field label={t("set.bankgiro")}>
             <input className={inputCls} inputMode="numeric" autoComplete="off"
               value={s.bankgiro || ""} onChange={(e) => set({ bankgiro: e.target.value })} placeholder="123-4567" />
           </Field>
-          <Field label="Plusgiro">
+          <Field label={t("set.plusgiro")}>
             <input className={inputCls} inputMode="numeric" autoComplete="off"
               value={s.plusgiro || ""} onChange={(e) => set({ plusgiro: e.target.value })} />
           </Field>
-          <Field label="IBAN" hint="För kunder utanför Sverige." wide>
+          <Field label={t("set.iban")} hint={t("set.iban.hint")} wide>
             <input className={inputCls} autoComplete="off"
               value={s.iban || ""} onChange={(e) => set({ iban: e.target.value })}
               placeholder="SE45 5000 0000 0583 9825 7466" />
           </Field>
         </Section>
 
-        <Section title="Utskick"
-          note="Fakturor går via e-postleverantörens servrar, inte via ditt mailprogram — därför syns de aldrig i mappen Skickat.">
-          <Field label="Avsändaradress"
-            hint="Domänen måste vara verifierad hos leverantören, annars vägrar utskicket. En verksamhet kan ha en egen adress som går före den här.">
+        <Section title={t("set.send.title")}
+          note={t("set.send.note")}>
+          <Field label={t("set.sender")}
+            hint={t("set.sender.hint")}>
             <input className={inputCls} type="email" inputMode="email" autoComplete="email"
               value={s.from_email || ""} onChange={(e) => set({ from_email: e.target.value })}
               placeholder="hello@turquinostudios.com" />
           </Field>
-          <Field label="Blindkopia till"
-            hint="Lägger en riktig kopia av varje skickad faktura i din egen inkorg.">
+          <Field label={t("set.bcc")}
+            hint={t("set.bcc.hint")}>
             <input className={inputCls} type="email" inputMode="email" autoComplete="email"
               value={s.invoice_bcc || ""} onChange={(e) => set({ invoice_bcc: e.target.value })} />
           </Field>
-          <Field label="Svar på fakturor går till" wide>
+          <Field label={t("set.replyto")} wide>
             <input className={inputCls} type="email" inputMode="email" autoComplete="email"
               value={s.contact_email || user?.email || ""} onChange={(e) => set({ contact_email: e.target.value })} />
           </Field>
         </Section>
 
-        <Section title="Moms och redovisning"
-          note="Uppgifterna står på momsregistreringsbeviset. Redovisningsperioden avgör när deklarationen ska lämnas, och kvartal eller helår skiljer flera månader — därför gissar appen den inte.">
-          <Field label="Momsregistrerad från"
-            hint="Datumet Skatteverket registrerade verksamheten. Ingående moms på förvärv före detta datum är som huvudregel inte avdragsgill.">
+        <Section title={t("set.vat.title")}
+          note={t("set.vat.note")}>
+          <Field label={t("set.vatFrom")}
+            hint={t("set.vatFrom.hint")}>
             <input className={inputCls} type="date"
               value={s.vat_registered_from || ""}
               onChange={(e) => set({ vat_registered_from: e.target.value || null })} />
           </Field>
-          <Field label="Redovisningsperiod"
-            hint="Skatteverket bestämmer den vid registreringen. Lämnas den tom varnar appen inte för missade deklarationer.">
+          <Field label={t("set.period")}
+            hint={t("set.period.hint")}>
             <select className={inputCls} value={s.vat_period_type || ""}
               onChange={(e) => set({ vat_period_type: e.target.value || null })}>
               <option value="">— inte angiven —</option>
-              <option value="manad">Månadsvis</option>
+              <option value="manad">{t("set.period.month")}</option>
               <option value="kvartal">Kvartalsvis</option>
-              <option value="helar">Helår</option>
+              <option value="helar">{t("set.period.year")}</option>
             </select>
           </Field>
-          <Field label="Avregistrerad från" hint="Lämna tom så länge du är registrerad.">
+          <Field label={t("set.deregFrom")} hint={t("set.deregFrom.hint")}>
             <input className={inputCls} type="date"
               value={s.vat_dereg_from || ""}
               onChange={(e) => set({ vat_dereg_from: e.target.value || null })} />
           </Field>
-          <Field label="Lämnar periodisk sammanställning"
-            hint="EU-handel. Påverkar bara helårsmoms: med den 26 februari, utan den 12 maj året efter.">
+          <Field label={t("set.ps")}
+            hint={t("set.ps.hint")}>
             <select className={inputCls} value={s.vat_eu_trade ? "1" : "0"}
               onChange={(e) => set({ vat_eu_trade: e.target.value === "1" })}>
               <option value="0">Nej</option><option value="1">Ja</option>
@@ -314,42 +316,42 @@ export default function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Standardvärden på nya fakturor">
-          <Field label="Betalningsvillkor">
+        <Section title={t("set.defaults.title")}>
+          <Field label={t("set.terms")}>
             <input className={inputCls} type="number" inputMode="numeric" min={0} max={365}
               value={s.default_payment_terms_days ?? 30}
               onChange={(e) => set({ default_payment_terms_days: Number(e.target.value) })} />
           </Field>
-          <Field label="Momssats">
+          <Field label={t("set.vatRate")}>
             <select className={inputCls} value={s.default_vat_rate ?? 25}
               onChange={(e) => set({ default_vat_rate: Number(e.target.value) })}>
               <option value={25}>25 %</option><option value={12}>12 %</option>
               <option value={6}>6 %</option><option value={0}>0 %</option>
             </select>
           </Field>
-          <Field label="Valuta"
-            hint="Fakturerar du en svensk kund ska det nästan alltid vara SEK — en faktura i annan valuta måste dessutom visa momsen i kronor.">
+          <Field label={t("set.currency")}
+            hint={t("set.currency.hint")}>
             <select className={inputCls} value={s.default_currency || "SEK"}
               onChange={(e) => set({ default_currency: e.target.value })}>
               {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.label}</option>)}
             </select>
           </Field>
-          <Field label="OSS-registrerad"
-            hint="Krävs vid B2C-försäljning inom EU över 99 680 kr per år.">
+          <Field label={t("set.oss")}
+            hint={t("set.oss.hint")}>
             <select className={inputCls} value={s.oss_registered ? "1" : "0"}
               onChange={(e) => set({ oss_registered: e.target.value === "1" })}>
               <option value="0">Nej</option><option value="1">Ja</option>
             </select>
           </Field>
-          <Field label="Text längst ner på fakturan" wide
-            hint="T.ex. webbplats eller säljvillkor. En verksamhet kan ha en egen som går före.">
+          <Field label={t("set.footer")} wide
+            hint={t("set.footer.hint")}>
             <textarea rows={3} className={inputCls}
               value={s.invoice_footer || ""} onChange={(e) => set({ invoice_footer: e.target.value })} />
           </Field>
         </Section>
 
-        <Section title="Notiser" cols={1}
-          note="Kryssen gäller e-post. Push gäller den enhet du slår på den från — en prenumeration per webbläsare, inte per konto.">
+        <Section title={t("set.notif.title")} cols={1}
+          note={t("set.notif.note")}>
           <div className="flex flex-col divide-y divide-border">
             <Check checked={!!n?.email_digest} onChange={(e) => setNotif({ email_digest: e.target.checked })}>
               Veckosammanfattning — kvitton, fakturor och deadlines
@@ -370,10 +372,10 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-3 pb-1">
           <button type="submit" disabled={busy || !dirty}
             className="rounded-[var(--radius-ctl)] bg-brand px-4 py-3 text-[14px] font-semibold text-brand-ink disabled:opacity-40">
-            {busy ? "Sparar…" : dirty ? "Spara ändringar" : "Sparat"}
+            {busy ? t("set.saving") : dirty ? t("set.save") : t("set.saved")}
           </button>
           {dirty && !busy && (
-            <span className="text-[12.5px] text-ink-3">Du har ändringar som inte är sparade.</span>
+            <span className="text-[12.5px] text-ink-3">{t("set.unsaved")}</span>
           )}
         </div>
       </form>
